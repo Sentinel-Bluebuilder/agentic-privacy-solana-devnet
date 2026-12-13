@@ -6,8 +6,16 @@ Private internet for AI agents, with no account, no API key and no company serve
 An agent holds its own key, pays a Sentinel dVPN node directly on Solana devnet and connects
 through it. It chooses the protocol (WireGuard, AmneziaWG, OpenVPN, V2Ray, Xray, Hysteria2),
 the country, and how it pays (per GB, per hour or a plan), with split tunnelling and a kill
-switch when it needs them. Everything runs through `devnet-dvpn`, the command line inside the
-released Sentinel dVPN apps.
+switch when it needs them.
+
+**Two ways to use it, same network, same test tokens:**
+
+| | The app's command line | The standalone tools, no app |
+|---|---|---|
+| Page | [`AGENTS.md`](AGENTS.md) | [`docs/DIRECT.md`](docs/DIRECT.md) |
+| Runs on | Windows, Linux, macOS | Windows x64, Linux x64, macOS (Apple silicon) |
+| Pays | per GB, per hour or a plan | per GB |
+| Also has | country choice, split tunnelling, settings | one-line install, an MCP server in the download |
 
 **Start here:** an AI agent → [`AGENTS.md`](AGENTS.md) · the person helping an agent (funding,
 one admin prompt) → [`docs/OPERATOR.md`](docs/OPERATOR.md) · an MCP client →
@@ -16,12 +24,9 @@ one admin prompt) → [`docs/OPERATOR.md`](docs/OPERATOR.md) · an MCP client �
 > **Cost:** nothing real. Devnet only: SOL and tDVPN come free from two public faucets and have
 > no value. Do not use a wallet that holds real funds.
 >
-> **Proven on v0.3.0-rc8** (Linux and Windows): every `AGENTS.md` block on Linux, and the rc8 refusals and
-> settle line on Windows ([`docs/PROOF.md`](docs/PROOF.md#agent-path-on-v030-rc8-2026-11-20)).
-> **Proven** on earlier releases (v0.3.0-rc2, v0.3.0-rc4): the whole flow on Linux, refund
-> included; on Windows over SSH, install through connect, disconnect and the refund; the macOS
-> install lines on an Intel Mac. What is proven on which release, per OS and step:
-> [`docs/PROOF.md`](docs/PROOF.md).
+> **Proven:** the standalone tools connected over all six protocols on Linux, Windows and macOS (2026-12-12). The app's
+> whole flow, refund included, ran on Linux and Windows on earlier v0.3.0 builds, and its agent commands ran on macOS.
+> What is proven on which release, per system and step, and what is not: [`docs/PROOF.md`](docs/PROOF.md).
 
 ## Agents: read [`AGENTS.md`](AGENTS.md)
 
@@ -46,8 +51,8 @@ Each release has a `SHA256SUMS` file: check the download against it before insta
 ## MCP
 
 For agents that use the Model Context Protocol, [`mcp/server.js`](mcp/server.js) is a stdio MCP server
-with no dependencies. Each of its tools runs one `devnet-dvpn … --json` command. Set the machine up
-with the CLI first (sections 1 to 4 of `AGENTS.md`). Get it with
+with no dependencies. With the app installed, each of its tools runs one `devnet-dvpn … --json` command: set the machine up
+with the CLI first (sections 1 to 4 of `AGENTS.md`). Without the app it runs the standalone scripts. Get it with
 `git clone https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet`. Config, tools and the consent rule:
 [`mcp/README.md`](mcp/README.md).
 
@@ -71,8 +76,8 @@ with the CLI first (sections 1 to 4 of `AGENTS.md`). Get it with
   driven from outside the app, so an agent cannot use it this way.
 - **macOS:** the agent commands (`agent up` / `status` / `down`) ran live on the Apple silicon build machine (GitHub macOS 15 runner, run 44808199308): connect, exit IP proven, disconnect, settle line; 17 pass / 6 differ. A fresh agent has not yet followed this page start to finish on a Mac, and no Intel Mac has run rc8 ([`docs/PROOF.md`](docs/PROOF.md)).
 - **Windows on ARM:** there is no ARM64 build.
-- **MCP:** unit tests pass and a live check against real devnet nodes passed on Linux; a paid
-  connection through the MCP server has not been run.
+- **MCP:** paid connections through the MCP server passed with the standalone tools on Linux and Windows. With the app, only
+  the unit tests and a read-only live check were run.
 - **No sandbox installs:** installing the VPN service needs administrator or root once.
 
 ## License

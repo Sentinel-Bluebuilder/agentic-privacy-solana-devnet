@@ -7,17 +7,18 @@
 > For AI agents: a private connection through a Sentinel dVPN node on Solana devnet. No account, no API key,
 > nothing hosted: you hold a key file, you pay the node directly in test tokens (devnet only, no value), you
 > connect, and you get the unused deposit back. Two paths: Path A uses the Sentinel dVPN app's command line
-> `devnet-dvpn` (Windows, Linux, macOS); Path B uses only Sentinel's own public tools, `sentinel-dvpnd` and
-> `sentinel-dvpn` (Linux).
+> `devnet-dvpn` (Windows, Linux, macOS); Path B uses standalone scripts with `sentinel-dvpn` and
+> `sentinel-dvpnd`, no app (Linux x64, macOS on Apple silicon, Windows x64).
 
 Pick one path and read its first file top to bottom once.
 
 - **Path A (the app):** [AGENTS.md](AGENTS.md). Install v0.3.0 by name (macOS: Apple silicon); the first command after install is
   `devnet-dvpn agent status --json`. Every answer carries `next` (the command to run next) or, on failure, `action`.
   Add `--json` for one line of JSON; nothing spends without `--yes` (without it: a preview, exit code 2).
-- **Path B (direct, Linux):** [docs/DIRECT.md](docs/DIRECT.md). The first command is
-  `git clone https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet && cd agentic-privacy-solana-devnet && sudo sh direct/install.sh`.
-  Already have a funded key file: `sudo KEYFILE=<path> sh direct/install.sh` (see "Already have a funded key file?").
+- **Path B (standalone, no app):** [docs/DIRECT.md](docs/DIRECT.md). The first command on Linux or macOS is
+  `curl -fsSL https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.sh | sh`;
+  on Windows, in an administrator PowerShell, `irm https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.ps1 | iex`.
+  Already have a funded key file: set `KEYFILE` (see "Already have a funded key file?").
   Writing your own code against the on-chain program: [docs/BUILD-YOUR-OWN-CLIENT.md](docs/BUILD-YOUR-OWN-CLIENT.md).
 
 The one step you cannot do alone on either path: funding. A person uses two web faucets; the page gives the
@@ -26,10 +27,10 @@ exact message to send them.
 ## Docs
 
 - [AGENTS.md](AGENTS.md): Path A, install to refund, with the commands per OS. Safety rules at the top.
-- [docs/DIRECT.md](docs/DIRECT.md): Path B with `sentinel-dvpnd` + `sentinel-dvpn` (Linux).
+- [docs/DIRECT.md](docs/DIRECT.md): Path B, the standalone tools on Linux, macOS and Windows.
 - [docs/DIRECT-REFERENCE.md](docs/DIRECT-REFERENCE.md): Path B's tables: every exit, `code` and `money` class, each raw command, every error message and its fix. Path B's own codes (rows in [docs/CODES.md](docs/CODES.md), anchors `#code-direct-<code>`): `download-failed`, `install-failed`, `build-failed`, `no-device`, `route-failed`, `session-dropped`, `step-failed`, `interrupted`, `unknown`, `key-unsafe`; it shares the app's names where a twin exists (`not-funded`, `no-nodes`, `usage`, …).
 - [docs/BUILD-YOUR-OWN-CLIENT.md](docs/BUILD-YOUR-OWN-CLIENT.md): your own code: build the transactions against the `dvpn` program, then drive `sentinel-dvpnd`.
-- [direct/install.sh](direct/install.sh): Path B's installer; then `direct/fund-request.sh`, `direct/connect.sh`, `direct/disconnect.sh`, `direct/refund.sh`.
+- [direct/install.sh](direct/install.sh): Path B's installer (Windows: the same names with `.ps1`); then `direct/fund-request.sh`, `direct/connect.sh`, `direct/disconnect.sh`, `direct/refund.sh`.
 - [GLOSSARY.md](GLOSSARY.md): every term and JSON field, one line each, with the command that shows or changes it.
 - [docs/AGENT-COMMANDS.md](docs/AGENT-COMMANDS.md): every field and `next` of `agent status`, `agent up`, `agent down`.
 - [docs/CODES.md](docs/CODES.md): every failure `code`: meaning, whether money moved, the command to run.
@@ -37,7 +38,7 @@ exact message to send them.
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what the keys can sign, the spending limit, what a node sees.
 - [docs/agent-safety.md](docs/agent-safety.md): kill switch, DNS, split tunnelling and SSH lock-out, per OS.
 - [docs/OPERATOR.md](docs/OPERATOR.md): for the person who funds you: what you do and what it costs.
-- [mcp/README.md](mcp/README.md): Path A as MCP tools, for MCP clients.
+- [mcp/README.md](mcp/README.md): both paths as MCP tools, for MCP clients (Path B in short: "For AI agents" in docs/DIRECT.md).
 - [install.sh](install.sh), [install.ps1](install.ps1): Path A's one-command installers (Linux; Windows. macOS: by hand, see INSTALL-BY-HAND).
 
 ## Optional
@@ -87,21 +88,21 @@ Rules of the tool:
 
 > **Two paths. Pick one.** Both use the same chain, the same nodes and the same tDVPN.
 >
-> | | Path A: the app (this page) | Path B: Sentinel's own tools, no app |
+> | | Path A: the app (this page) | Path B: the standalone tools, no app |
 > |---|---|---|
-> | Runs on | Windows, Linux, macOS | **Linux only today** (x86_64, arm64, systemd + `sudo`; proven on Ubuntu 24.04 x86_64). macOS / Windows: use the app (Path A) |
-> | You install | the Devnet dVPN app (`devnet-dvpn`) | `sentinel-dvpnd` + `sentinel-dvpn`, Sentinel's public tools |
-> | Get it | download + verify against the release SHA256SUMS; source: [`docs/PROVENANCE.md`](docs/PROVENANCE.md) | download + verify, or build from source (`sh direct/build.sh`): [`docs/PROVENANCE.md`](docs/PROVENANCE.md) |
-> | First command | after install: `devnet-dvpn agent status --json` | the three lines below |
-> | Then | follow `next` in each answer | follow `next` in each answer (`disconnect.sh`, then `refund.sh --yes`) |
-> | Read | this page, from "Quick path" | full steps: [`docs/DIRECT.md`](docs/DIRECT.md) |
+> | Runs on | Windows, Linux, macOS | Linux x64 (Ubuntu / Debian), macOS (Apple silicon), Windows x64 |
+> | You install | the Devnet dVPN app (`devnet-dvpn`) | scripts + `sentinel-dvpn` + `sentinel-dvpnd` (the same daemon file as in the app) |
+> | Get it | download + verify against the release SHA256SUMS; source: [`docs/PROVENANCE.md`](docs/PROVENANCE.md) | one line below; it checks every file's SHA-256 |
+> | First command | after install: `devnet-dvpn agent status --json` | `sh direct/fund-request.sh` |
+> | Then | follow `next` in each answer | follow `next` in each answer |
+> | Read | this page, from "Quick path" | [`docs/DIRECT.md`](docs/DIRECT.md); what is proven per system and protocol: [`docs/PROOF.md`](docs/PROOF.md) |
 >
-> Path B, the first three lines (after the second, fund the address it prints: `sh direct/fund-request.sh` names the one message to send):
+> Path B, Linux or macOS (Windows, in an administrator PowerShell: `irm https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.ps1 | iex`):
 >
 > ```sh
-> git clone https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet && cd agentic-privacy-solana-devnet
-> sudo sh direct/install.sh    # downloads release direct-v1, checks it against direct/SHA256SUMS, sets up the key and daemon
-> sh direct/connect.sh --yes   # connects; prints {"ok":true,"exitIp":...}
+> curl -fsSL https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.sh | sh
+> cd agentic-privacy && sh direct/fund-request.sh   # prints the one message to send to your funder
+> sh direct/connect.sh                              # preview; then the same with --yes
 > ```
 >
 > Your own code instead of a CLI: [`docs/BUILD-YOUR-OWN-CLIENT.md`](docs/BUILD-YOUR-OWN-CLIENT.md).
@@ -194,7 +195,7 @@ Every step at a glance (amounts are today's devnet ones; the answers name the ex
 | `daemon init` | makes the device key, here only | nothing | the device key | not needed |
 | `device setup --yes` | lets the device spend up to the spending limit | about 0.05 SOL to the device (yours) + a fee | `device`, `ready` | `device revoke --yes` (the SOL stays on the device) |
 | `daemon install --yes` | installs the VPN service | nothing on chain | `daemon doctor --json` checks | `daemon uninstall --yes` (Windows: remove the app, Settings > Apps) |
-| `agent up --yes` | picks a node, pays a deposit, connects | the deposit (the node gets only what you use) + about 0.0022 SOL rent for the deposit account (back when it is settled) + a fee | `connected`, `node`, `exitIp`, `deposit`, `next` | `agent down --yes` |
+| `agent up --yes` | picks a node, pays a deposit, connects | the deposit (the node gets only what you use) + 0.001 to 0.002 SOL rent for the deposit account (back when it is settled) + a fee | `connected`, `node`, `exitIp`, `deposit`, `next` | `agent down --yes` |
 | `agent down --yes` | disconnects, starts closing deposits | a fee | `refundable`, `readyAt`, `next` | `agent up --yes` (a new deposit) |
 | `settle run` / `settle withdraw --yes` | finishes the close, moves refunds to the wallet | a fee | `held` back to `tdvpn` | not needed |
 
@@ -331,7 +332,7 @@ SOL alone (`solana airdrop 1 <ADDRESS> --url devnet`; often rate-limited).
 Minimum SOL: a **new device** needs its setup amount plus fees (today about 0.06 SOL: `device setup`
 moves 0.05 to the device); a **device already set up** needs only fees. tDVPN: the deposit of the node you
 pick (a per-GB node on devnet: about 0.002). When short, `not-funded` names the exact amounts, plus a recommended tDVPN amount that also covers a reconnect. 0.5 SOL and 100 tDVPN are
-comfortable. Each open deposit also holds about 0.0022 SOL (its account rent) until settled.
+comfortable. Each open deposit also holds 0.001 to 0.002 SOL (its account rent; the network sets it) until settled.
 
 **Done when** (run it before section 4; `device setup` then moves 0.05 SOL away):
 
@@ -495,205 +496,200 @@ Every answer as a JSON Schema: [`docs/agent-answers.schema.json`](docs/agent-ans
 
 # file: docs/DIRECT.md
 
-# Path B: connect with Sentinel's own tools, no app
+# Path B: the standalone tools, no app
 
-**Path B: Linux only today (macOS/Windows: use the app).** The scripts need Linux with systemd and `ip`; on a Mac or a
-Windows PC, use Path A, the app ([AGENTS.md](../AGENTS.md)). On an Apple silicon Mac (2026-11-20): the public upstream
-builds for darwin-arm64 at the pinned commit, and `sentinel-dvpnd` gets as far as `preflight failed: grant`; a client
-session is not possible with `direct/` as shipped. There, `sh direct/build.sh` refuses (`unsupported-os`), and
-`VERIFY_ONLY=1 sh direct/build.sh` checks the Linux files' SHA-256.
+Connect to Sentinel's VPN nodes from a terminal on **Linux x64, macOS (Apple silicon) and Windows x64**. No app, no
+account, no API key. Six protocols: WireGuard, AmneziaWG, OpenVPN, V2Ray, Xray and Hysteria2. Solana **devnet** only.
 
-Read this page once, top to bottom. Every code, exit, money class, error message and raw command is in
-[DIRECT-REFERENCE.md](DIRECT-REFERENCE.md); a script's `next` points there when you need it.
-
-## Already have a funded key file?
-
-The standard Solana key file (a 64-number JSON array, the same file Path A uses):
-
-```sh
-git clone https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet && cd agentic-privacy-solana-devnet
-chmod 600 ~/owner.json                          # it is a plain secret key: install.sh refuses other modes
-sudo KEYFILE="$HOME/owner.json" sh direct/install.sh  # tools + daemon, your key as the owner; prints owner + device
-sh direct/fund-request.sh                       # checks both balances; "next" names what is missing
-sh direct/fund-device.sh --yes                  # only if "next" names it: 0.02 SOL owner -> device
-sh direct/connect.sh                            # PREVIEW (exit 2): payees, fee, rent; then the same with --yes
-sh direct/disconnect.sh && sh direct/refund.sh --yes    # stop; refund starts the 2 h close
-sh direct/close-all.sh --to <your-funder-address> --yes # after the wait: everything back, both keys at 0
-```
-
-No key file yet? Start at "Quick path" below: `install.sh` makes one.
-
-## Get the binaries: two options, the same bytes
-
-You can download the binaries or build them yourself. Both give the same four files with the same SHA-256 hashes:
-
-```text
-7040b5740f89fa05c419ba74b9bd692310b494dbc48e49a0a91a69636c18faf1  sentinel-dvpnd-linux-amd64
-7131e22a37a945063b8e6758ef4702f081cbfd0b580cbef55ddc9d086dbc7095  sentinel-dvpn-linux-amd64
-62fd806b1c59ea9cffa76bf22cb9a09d20af44f0580e02cd98f4163c7f657f8b  sentinel-dvpnd-linux-arm64
-01858093aea92693eed2cb2e82bb767349567e20edad5e28d14a3bf5a67755f7  sentinel-dvpn-linux-arm64
-```
-
-**Release `direct-v1` (2026-11-20):** these four files, built from upstream `26de5240` unchanged, with the
-devnet ids, Go 1.27.3, `CGO_ENABLED=0`, `-trimpath`. A second clean build matched every hash. arm64 is
-cross-built and has not been run yet. Devnet only, Linux only.
-**When a direct-v2 release is cut:** only when one of these bytes would change (a new upstream commit, Go version
-or build flag). A script-only change (`direct/*.sh`) ships in this repo and keeps `direct-v1`. A release is
-never re-uploaded: new bytes always get a new tag, plus new lines in `direct/SHA256SUMS` and on this page.
-
-**Which one?** On the quick path you need neither block: `sudo sh direct/install.sh` does Option A
-(download + `sha256sum` check). Use Option B when you want to prove the bytes yourself.
-
-<table>
-<tr><th>Option A: download</th><th>Option B: build it yourself</th></tr>
-<tr><td valign="top">
-
-From the release
-[direct-v1](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/tag/direct-v1):
-
-```sh
-U=https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v1
-for f in SHA256SUMS sentinel-dvpnd-linux-amd64 sentinel-dvpn-linux-amd64; do
-  curl -fsSLO "$U/$f"; done
-sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify sentinel-dvpnd-linux-amd64 \
-  -R Sentinel-Bluebuilder/agentic-privacy-solana-devnet
-```
-
-`sudo sh direct/install.sh` does the download and the `sha256sum` check for you, and refuses to
-install on a mismatch (exit 5). The attestation comes from the `direct-build` workflow, which rebuilds
-the binaries on GitHub's runners and signs them with `actions/attest-build-provenance`. It is bound to
-the file's hash, so it verifies these files only once that workflow has produced the same bytes.
-Until its first run, `gh attestation verify` reports no attestation. That is expected; the
-`sha256sum` line is then the check.
-
-</td><td valign="top">
-
-From the public source
-[sentinel-official/sentinel-solana@26de52407c5b722cfecad1772dcbeefd984ef6d0](https://github.com/sentinel-official/sentinel-solana/tree/26de52407c5b722cfecad1772dcbeefd984ef6d0)
-with [Go 1.27.3](https://go.dev/dl/):
-
-```sh
-sh direct/build.sh
-# MATCH    sentinel-dvpnd-linux-amd64
-# ... one line per file, then
-# {"ok":true,"step":"build","result":"MATCH",...}
-```
-
-`build.sh` clones that exact commit and builds both tools for amd64 and arm64 with the devnet ids.
-It compares each hash with the lines above (`direct/SHA256SUMS`), and exits 5 on a mismatch.
-`sudo BUILD=1 sh direct/install.sh` builds and installs that way.
-
-</td></tr>
-</table>
-
-This path uses only Sentinel's public upstream tools, built from
-[sentinel-official/sentinel-solana](https://github.com/sentinel-official/sentinel-solana) at commit
-[`26de5240`](https://github.com/sentinel-official/sentinel-solana/tree/26de52407c5b722cfecad1772dcbeefd984ef6d0)
-with the Solana devnet ids:
-- `sentinel-dvpnd`: the daemon. It holds the device key, runs WireGuard and pays fees.
-- `sentinel-dvpn`: the CLI. It holds your owner (wallet) key and talks to the chain and the daemon.
-
-Path A (the Devnet dVPN app) uses the same chain, the same nodes and the same tDVPN.
-
-**Proven:** Ubuntu 24.04 x86_64 on Azure, 2026-11-20. Live session through node `E5o54jGD…` (GB):
-the exit IP was the node's IP, the session was stopped, the channel close was started, and 2 h later
-`close-channel` + `withdraw-user-balance` returned the full escrow (20 of 20 tDVPN back). Then
-`grant close-grant` + `wallet revoke-delegate` ran. `sh direct/selftest.sh` passed on a second, fresh
-box, including a live public-RPC 429 that the retry absorbed. The same owner key file also opened in
-Path A's `devnet-dvpn` (rc.5) with the same address and balances.
-**Windows: NOT proven** (Windows 11 x64, Azure, 2026-11-20). Build, daemon, service, grant, session and close start
-all work, but traffic does not go through the tunnel (gap W-1; see "Windows" in [DIRECT-REFERENCE.md](DIRECT-REFERENCE.md)).
-**Not run yet:** a client session on macOS (no `ip`/systemd), and the linux-arm64 binaries (they build, and their
-SHA-256 matches, but they have not been run). The darwin-arm64 build ran `init` and `doctor` on macOS up to the grant check.
-
-**Per release.** CI (`.github/workflows/checks.yml`) runs on every push: script syntax, every last line against
-`direct/schema` (hand-made and 13 captured live lines), and the example programs. The live checks cannot run in
-CI (they need a VM, root and a devnet wallet), so `sh direct/faults.sh` and the paid `sh direct/selftest.sh` are
-re-run on Azure Ubuntu 24.04 whenever the pinned upstream commit, the Go version or the release tag (`direct-v1` today)
-changes, and after any change to `direct/*.sh`. Each run's log is kept and dated, and it is enforced: where the logs are kept, CI fails on any change to `direct/*.sh` or `direct/SHA256SUMS` until a newer passing `faults.sh` log is committed. Runs for `direct-v1` on
-2026-11-20: `faults.sh` at 11:28Z (52 pass, 0 fail), 11:40Z (56/0), 12:07Z (59/0), 12:43Z (62/0) and 13:14Z
-(66/0), and 21:08Z (114/0, the current set); `selftest.sh` passed on a fresh box twice (channel close started 11:02Z and 11:49Z).
-
-**Needs:** Linux with systemd, `sudo` (WireGuard and routes need root), and git. `install.sh` adds
-`wireguard-tools`, `jq` and `curl`. `fund-device.sh` and `close-all.sh` also use `python3` and `openssl`, and `install.sh` with `KEYFILE=` uses `python3`; stock Ubuntu has both.
-Go 1.27.3 only if you build.
-
-> **Remote box? Read this first.** The upstream daemon (1) turns the kill switch on by default,
-> which locks out SSH, and (2) routes the node's own API into the tunnel, which drops the session
-> after ~50 s. `install.sh` and `connect.sh` handle both. If you run the raw commands yourself, see
-> step 6 in [DIRECT-REFERENCE.md](DIRECT-REFERENCE.md) and "Remote box" below.
+What has been proven on each system, protocol by protocol: [PROOF.md](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/blob/main/docs/PROOF.md),
+"Standalone path". Every code, exit, money class, error message and raw command: [DIRECT-REFERENCE.md](DIRECT-REFERENCE.md).
+Other systems (Linux arm64, Intel Mac, Android): the scripts answer `unsupported-arch`; use
+[the app](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet).
 
 ## Quick path
 
+**1. Install.** Nothing is paid. It downloads the release, checks every file's SHA-256 and makes a new, empty owner key.
+**Already have a funded key file? Use the install line [further down](#already-have-a-funded-key-file) instead.**
+
+**On a remote server over SSH?** Read ["Remote box"](#remote-box-ssh-kill-switch-and-lock-out) before you connect.
+
+Linux or macOS (asks for `sudo`):
+
 ```sh
-git clone https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet
-cd agentic-privacy-solana-devnet
-sudo sh direct/install.sh       # tools + owner key + daemon; prints both addresses
+curl -fsSL https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.sh | sh
+cd agentic-privacy
+```
+
+Windows, in an **administrator** PowerShell:
+
+```powershell
+cd $HOME
+irm https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.ps1 | iex
+cd agentic-privacy
+```
+
+On Linux this also installs packages with `apt` (compiler tools and a kernel module for AmneziaWG) and restarts some system
+services. It can take a few minutes.
+
+**2. Use it.** Run the scripts from that folder. On Windows, read `sh direct/<name>.sh` below as
+`powershell -NoProfile -ExecutionPolicy Bypass -File direct\<name>.ps1`; the flags are the same.
+
+```sh
 sh direct/fund-request.sh       # prints the ONE funding message for your funder; --wait waits for the money
 sh direct/fund-device.sh --yes  # only when fund-request's "next" names it: sends 0.02 SOL owner -> device
 sh direct/connect.sh            # PREVIEW: says what it would sign and spend (exit 2)
 sh direct/connect.sh --yes      # connect; prints {"ok":true,"exitIp":...}
 sh direct/status.sh             # look only: the live session, if any (signs nothing)
 sh direct/disconnect.sh         # stop (signs nothing)
-sh direct/refund.sh --yes       # get unspent escrow back (run again after the time it prints)
-sh direct/close-all.sh --to <address> --yes   # done with the box: refund, revoke, send both keys' funds to <address>
+sh direct/refund.sh --yes       # get the unused deposit back: starts a 2 h wait; run it again after the time it prints
+sh direct/close-all.sh --to <address> --yes   # after that wait: refund, revoke, send both keys' funds to <address>
 ```
 
-- **Your funder** is whoever gives you devnet tDVPN; the token has no public faucet. Devnet SOL is
-  also free from `https://faucet.solana.com`.
-- **`<address>`** for `close-all.sh` is the wallet that gets everything back, usually your funder's. It must already hold tDVPN: without a tDVPN token account there, `close-all.sh` stops with `no-token-account` (exit 4) before it signs anything.
+- **Check it yourself.** `connect` prints `beforeIp`, `exitIp` and `nodeIp`: it works when `exitIp` is `nodeIp` and not `beforeIp`.
+  `systemWide` says whether all of this computer's traffic uses the node. If traffic does not really go through it, `connect` and
+  `status` answer `tunnel-failed` and never claim success.
+  For the same check by hand, run `curl https://api.ipify.org` before and after (V2Ray and Xray on Linux: through the proxy, see below).
+- **The refund wait needs nobody.** `refund --yes` answers with a `next` that starts with a 2 hour sleep. You may stop the
+  machine instead and run `refund --yes` after that time: the deposit is on the chain, not on your computer. Keep the owner key.
+- **"RPC busy (429)"** means the free public Solana server limited you. The scripts wait 30 seconds and try again. If it happens
+  often, set `RPC_URL` to your own devnet RPC.
+- **Follow `next`.** Every script ends with one JSON line, and its `next` is the command to run, written for your system.
+- **Funding is free, but a person has to do it** in a browser: devnet tDVPN from <https://faucet.sentinel.co> (one request =
+  100 tDVPN) and devnet SOL from <https://faucet.solana.com>. `fund-request` prints the message to send them, with your address.
+- **Only a little tDVPN?** One deposit covers 1 GB by default, often about 50 tDVPN. With less, set a small deposit for every
+  step, and a spending cap to go with it. At 50 tDVPN per GB:
 
-| Script | Signs or pays? | Safe to run again? (exact rerun behaviour) |
+  ```sh
+  ESCROW=5000000 ALLOWANCE=10000000 sh direct/fund-request.sh     # is 5 tDVPN per deposit, 10 in total, enough?
+  ESCROW=5000000 ALLOWANCE=10000000 sh direct/connect.sh          # preview; then the same line with --yes
+  ```
+
+  `ALLOWANCE` is your total limit: for at most 6 tDVPN, use `ALLOWANCE=6000000`. Keep both settings on **every** line, or set
+  them once with `export ESCROW=5000000 ALLOWANCE=10000000`. Without them, `connect --yes` deposits the price of a whole GB.
+
+- **`<address>`** for `close-all` is the wallet that gets everything back, usually your funder's. It must already hold
+  tDVPN, or `close-all` stops with `no-token-account` (exit 4) before it signs anything.
+
+## Choose the protocol, the price and the deposit
+
+Set these before the command: `PROTOCOL=v2ray sh direct/connect.sh`, or on Windows `$env:PROTOCOL = 'v2ray'` first. Give
+`fund-request` the same settings as `connect`: it checks your balance against that deposit.
+
+| Variable | What it does | Default |
 |---|---|---|
-| `sudo sh direct/install.sh` | no | **Yes.** It keeps an existing owner key and daemon instance (`config.toml`), downloads and re-checks the binaries, sets the kill switch again, and restarts the service only if it is already running. |
-| `sh direct/fund-request.sh` | no | **Yes.** It only reads balances. `--wait` polls every 30 s for up to 30 min. |
-| `sh direct/fund-device.sh --yes` | yes: one SOL transfer | **No, each `--yes` sends again.** Run the preview (no `--yes`) first: it shows both balances. If it was killed after `sendTransaction`, read the device balance (`sh direct/fund-request.sh`) before you rerun. |
-| `sh direct/connect.sh --yes` | yes: grant (first run), deposit | **Yes.** The grant opens only if there is none. A channel to the same node that is still open is reused (no new deposit). With a session already active it signs nothing and answers ok with `alreadyConnected: true`. If it is killed after `client start`, a channel may be open (`money` = `unclear`): the rerun reuses that channel. |
-| `sh direct/disconnect.sh` | no | **Yes.** With no session it prints `no active session` and still removes the route exceptions. |
-| `sh direct/refund.sh --yes` | yes: close, withdraw | **Yes.** Each run does only what is due now (start close, close after 2 h, withdraw) and prints when to run it again. A killed run is finished by the next run. |
-| `sh direct/close-all.sh --to <address> --yes` | yes: close, withdraw, revoke, sends | **Yes.** Without `--yes` it is a dry run that lists every step and amount. While a close is still in its 2 h wait it stops (`close-wait`) before sending anything, and `next` is the same command after the wait. A rerun after a partial sweep sends what is left (`sweep-incomplete`). |
-| `sh direct/selftest.sh` | yes: one deposit per run | **Yes, but each run opens a new deposit** (refund starts its close), plus about 0.0022 SOL channel rent from the device, which comes back on close. |
-| `sh direct/build.sh` | no | **Yes.** It reuses `./sentinel-solana` and rebuilds into `./dist-build`. |
-| `sh direct/faults.sh` | two 5000-lamport fees | **Yes.** It blocks every deposit. Its only writes are the two `grant update-grant` calls (+1, then back). |
+| `PROTOCOL` | `wireguard`, `amneziawg`, `openvpn`, `v2ray`, `xray` or `hysteria2` | `wireguard` |
+| `ESCROW` | the deposit, in base units (1 tDVPN = 1000000). At least one 100 MB block: a tenth of the node's price per GB | the price of 1 GB |
+| `MAX_PRICE` | the most you accept, in tDVPN per GB | from the live market |
+| `UNITS` | how many GB one deposit pays for, when `ESCROW` is not set | 1 |
+| `ALLOWANCE` | **the spending cap:** the most the device may ever lock in deposits, in base units. A running total; refunds do not give it back | 10 deposits |
+| `NODE` | one node's address | the cheapest node that runs only your protocol |
 
-A killed or `set -e`-stopped script still ends with a JSON line: `interrupted` (killed: `next` is the same
-command) or `unknown` (a raw stop, naming the last command), with `money` set by how far it got.
-The last line of every script matches a JSON Schema in [`direct/schema/`](../direct/schema/):
-`failure.json`, `preview.json`, or `<step>.json` on success. `python3 -I direct/schema/validate.py '<line>'` checks
-one line, and `faults.sh` checks every case.
+- **V2Ray and Xray on Linux change only the traffic you send through them.** They open a local SOCKS proxy and no system-wide
+  tunnel: everything else still leaves from your own IP. `connect` prints the proxy's address as `proxy`; try
+  `curl -x socks5h://127.0.0.1:1080 https://api.ipify.org`. On **Windows and macOS** they open the same proxy and also route the
+  whole machine. The other four protocols route the whole machine on every system.
+- **A first try with a small deposit:** at 50 tDVPN per GB, `ESCROW=5000000` locks 5 tDVPN for 100 MB. That is one signed block,
+  so the node may keep **all of it**, even after a few KB. Without `ALLOWANCE` the cap is 10 such deposits, 50 tDVPN.
+- **Cost:** the device signs for traffic 100 MB at a time, in advance, and the node may keep all of a signed block. The rest
+  of the deposit comes back after a 2 hour wait. Measured examples: "What a short session can cost" in
+  [DIRECT-REFERENCE.md](DIRECT-REFERENCE.md).
+- **OpenVPN** has very few nodes on devnet. If none is under the price limit, the script may try a node that offers several
+  protocols and stop with `protocol-mismatch`. A deposit is then open: run `disconnect`, then `refund --yes`.
 
-Every script prints each raw command as `+ <command>` on stderr before it runs it, so you can copy
-any step and do it by hand. The last stdout line is always one JSON object:
+## Already have a funded key file?
+
+It is the standard Solana key file, a JSON array of 64 numbers. The same file works with the app.
+
+```sh
+chmod 600 ~/owner.json
+curl -fsSL https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.sh | KEYFILE="$HOME/owner.json" sh
+cd agentic-privacy
+```
+
+```powershell
+$env:KEYFILE = "$HOME\owner.json"
+irm https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.ps1 | iex
+cd agentic-privacy
+```
+
+Then go on with step 2 above. The installer makes a new device key, and it starts with 0 SOL: `fund-request` names
+`fund-device.sh --yes`, which moves 0.02 SOL from your key to it.
+
+## For AI agents: the MCP server
+
+`mcp/server.js` is in the same folder. It needs Node.js 20 or newer and no packages. When the app is not installed it uses
+these scripts by itself.
+
+```json
+{"mcpServers":{"agentic-privacy":{"command":"node","args":["<folder>/agentic-privacy/mcp/server.js"]}}}
+```
+
+- `vpn_up` connects, `vpn_agent_status` looks, `vpn_down` disconnects and starts the refund. `vpn_up` and `vpn_down`
+  only preview unless you pass `"yes": true`.
+- To limit what an agent may spend, set these in the server's environment: `MAX_PRICE` and `UNITS` are upper limits (a
+  request above them is refused), and `ESCROW` fixes the size of every deposit.
+- On Windows, the program that starts the server must run as administrator.
+
+## What you install
+
+| File | Source |
+|---|---|
+| `sentinel-dvpn`, the command line. It holds your owner key | Sentinel's public source, [commit `26de5240`](https://github.com/sentinel-official/sentinel-solana/tree/26de52407c5b722cfecad1772dcbeefd984ef6d0), built for devnet |
+| `sentinel-dvpnd`, the service. It holds the device key and runs the tunnel | **our patched build, the same file as in the v0.3.0 app; the patch source is not published** |
+| the protocol programs | their public projects; versions, licenses and sources: [`direct/licenses/`](../direct/licenses/README.md) |
+
+The installer checks the release's `SHA256SUMS` against the hash written into it, then every file against that list, and
+stops on a mismatch (exit 5). Want only public source? `sh direct/build.sh` (Linux, Go 1.27.3) builds both
+tools from Sentinel's commit and compares their hashes; `sudo BUILD=1 sh direct/install.sh` builds and installs them. That service lacks our fixes; see "Windows by hand" and the upstream gaps in
+[DIRECT-REFERENCE.md](DIRECT-REFERENCE.md).
+
+**Needs:** Ubuntu or Debian x64 with systemd (proven on Ubuntu 24.04), an Apple silicon Mac, or Windows x64 with an administrator
+PowerShell. The Linux installer adds missing packages with `apt`: WireGuard, OpenVPN, and for AmneziaWG a kernel module, which
+also brings build tools. To leave a protocol out, install with `SKIP_PROTOCOLS="amneziawg"` (put it before `sh`, like `KEYFILE`).
+
+> **Remote box? Read this first.** The service turns its kill switch on by default, which locks out SSH.
+> `install.sh` turns it off, and `connect.sh` keeps a route to your SSH client, but only when you start it from
+> that SSH session. Started from cron, a service or an MCP server, it cannot know your address and you can be locked out. See "Remote box" below.
+
+## Which commands pay, and which are safe to repeat
+
+| Script | Signs or pays? | Safe to run again? |
+|---|---|---|
+| `install` | no | **Yes.** It keeps the owner key and the device key. |
+| `fund-request` | no | **Yes.** It only reads balances. `--wait` polls every 30 s for up to 30 min. |
+| `fund-device --yes` | one SOL transfer | **No, each `--yes` sends again.** If it was stopped after sending, run `fund-request` first to see the device's balance. |
+| `connect --yes` | grant (first run), deposit | **Yes.** An open deposit of this device on the same node is reused. With a session already active it signs nothing and answers `alreadyConnected`. |
+| `status`, `disconnect` | no | **Yes.** |
+| `refund --yes` | close, withdraw | **Yes.** Each run does what is due now and prints when to run it again. |
+| `close-all --to <address> --yes` | close, withdraw, revoke, send | **Yes.** While a close is in its 2 h wait it stops (`close-wait`) and sends nothing. |
+| `selftest` | **yes, without asking:** one deposit per run | **Yes, but each run may open a new deposit.** |
+| `faults` | two 5000-lamport fees | **Yes, but not during a session:** it restarts the service, which ends it. It blocks every deposit. |
+
+## Read the answer
+
+The last stdout line is always one JSON object. The raw commands go to stderr, each as `+ <command>`.
 
 ```json
 {"ok":true,"step":"connect","next":"sh direct/disconnect.sh","exitIp":"185.241.226.196", ...}
-{"ok":false,"needsConfirm":true,"step":"connect","what":"deposit 2000 base units (0.002 tDVPN = 1 GB) into a new channel to node E5o5… (0.002 tDVPN/GB; device pays ~0.0022 SOL rent, back on close)","next":"sh direct/connect.sh --yes"}
+{"ok":false,"needsConfirm":true,"step":"connect","what":"…deposit 5000000 base units (5 tDVPN = 100 MB) into a new channel to node …","next":"sh direct/connect.sh --yes"}
 {"ok":false,"step":"connect","code":"device-sol","money":"none","moneyNote":"Nothing was paid.","error":"…InvalidAccountForFee","next":"sh direct/fund-device.sh --sol 0.02 --yes && sh direct/connect.sh --yes"}
 ```
 
-Read `ok` first, then do what `next` says: it is always one command you can run as printed. Anything
-that signs or sends (`connect.sh`, `refund.sh`, `fund-device.sh`, `close-all.sh`) only previews unless
-you pass `--yes` (or `YES=1`). On failure, `code` names the case, `money` says whether money moved,
-`moneyNote` says it in one sentence, and `next` is the fix. Every script takes `--help`.
-
-The full output contract (what each script costs and prints, the four `money` classes, every exit and
-`code`, and the preview fields) is in [DIRECT-REFERENCE.md](DIRECT-REFERENCE.md#output-contract).
-
-`sh direct/selftest.sh` runs the whole page end to end on a funded box (it opens one deposit).
-
-**No terminal needed.** No script prompts or reads a TTY; `--yes` is the only confirmation. On 2026-11-20 at
-13:21Z, over `ssh -T` (stdin and stdout not a tty, stdin from `/dev/null`), `fund-request.sh`, `disconnect.sh`
-and the previews of `connect.sh`, `fund-device.sh`, `refund.sh` and `close-all.sh` each ended with a JSON line
-that passed its schema. `faults.sh` (114 cases) ran the same way. The paid `selftest.sh` itself has not yet been run over `ssh -T`:
-it opens a deposit with a 2 h close.
+Read `ok` first, then do what `next` says. Anything that signs or sends only previews unless you pass `--yes` (the one exception is `selftest`). On failure,
+`code` names the case, `money` says whether money moved and `moneyNote` says it in one sentence. No script asks a
+question. On Linux and macOS, though, `connect`, `disconnect` and the first start of the service use `sudo`: an agent
+without a terminal needs `sudo` to work without a password. The schemas are in [`direct/schema/`](../direct/schema/); the full contract is in
+[DIRECT-REFERENCE.md](DIRECT-REFERENCE.md#output-contract).
 
 ## Two keys, and who pays what
 
 | Key | Where | Created by | Pays |
 |---|---|---|---|
-| owner (your wallet) | `~/.sentinel-dvpn/keys/owner.json` | `sentinel-dvpn key new owner --unencrypted` (install.sh does it) | the tDVPN escrow, plus the rent for the grant (0.00167 SOL) and fees for the owner-signed steps |
-| device ("operator") | `/var/lib/sentinel-dvpn/c1/keys/` (root only) | `sentinel-dvpnd init` | every fee the daemon pays, plus the rent for each channel (0.00217 SOL) and for your user account (0.00124 SOL, once) |
+| owner (your wallet) | `~/.sentinel-dvpn/keys/owner.json` | `sentinel-dvpn key new owner --unencrypted` (install.sh does it) | the tDVPN escrow, plus the rent for the grant (about 0.0009 SOL) and fees for the owner-signed steps |
+| device ("operator") | `/var/lib/sentinel-dvpn/c1/keys/` (root only) | `sentinel-dvpnd init` | every fee the daemon pays, plus the rent for each deposit (about 0.0011 SOL) and for your user account (about 0.0006 SOL). Rent comes back when the account closes |
+
+The paths are for Linux. The device folder is `/Library/Application Support/sentinel-dvpn/c1/` on macOS and
+`C:\ProgramData\sentinel-dvpn\c1\` on Windows; the owner key is in `.sentinel-dvpn/keys/` in your home folder on all three.
 
 The owner key never enters the daemon. The daemon spends for you only through an on-chain grant,
 and only up to the grant's allowance.
@@ -715,35 +711,104 @@ the paths you copy the file; no conversion is needed. `sudo KEYFILE=<path> sh di
 cp ~/.sentinel-dvpn/keys/owner.json /some/safe/place/owner.json && chmod 600 /some/safe/place/owner.json
 ```
 
-Lose the owner key and you lose what it holds. Lose the device key and the rent the device paid is lost.
-Any tDVPN left in your user balance can still be withdrawn with the owner key.
+Lose the owner key and you lose what it holds. Lose the device key and you lose its SOL and the rent it paid, but no tDVPN:
+the owner key can still close that device's deposits (`refund --yes`) and withdraw what comes back.
 
 ## Remote box (SSH): kill switch and lock-out
+
+The commands here are for Linux. On every system the installer turns the kill switch off, and on every system a connection that
+routes the whole machine can cut off a remote session (SSH, remote desktop) that comes from another address.
 
 `sentinel-dvpnd init` writes `kill_switch = 'on'`. That installs an nftables output chain with
 `policy drop`, which allows only loopback, the tunnel, the node, the RPC and DHCP. It has no rule for
 established connections, so on a box you reach over SSH the SSH replies are dropped and you are locked out.
 
 `install.sh` therefore writes `kill_switch = 'off'` and says so. `sudo KILL_SWITCH=on sh direct/install.sh` (after `sudo`: sudo drops variables set before it)
-keeps it on; only do that on a machine you sit at. `allow_lan = false` and
+turns it on; only do that on a machine you sit at. A later rerun without `KILL_SWITCH` keeps the value you have;
+`KILL_SWITCH=off` turns it off again. `allow_lan = false` and
 `dns_servers = ['1.1.1.1','1.0.0.1']` (via `resolvectl`) are the other `[network]` settings in
 `/var/lib/sentinel-dvpn/c1/config.toml`. After you edit that file, restart the daemon:
 `sudo sentinel-dvpnd service restart --instance c1`.
 
-Even with the kill switch off, the tunnel takes the default route, and the SSH replies leave through it.
-`connect.sh` adds a `/32` route for your SSH client's IP (from `$SSH_CONNECTION`) via the normal gateway.
-The daemon's routing rule (`lookup main suppress_prefixlength 0`) lets that `/32` win.
+With the kill switch off, the tunnel takes the default route for **new outgoing** traffic. On Linux the daemon keeps replies to
+incoming connections outside it, so SSH keeps working. Measured on a Google Cloud VM with WireGuard on 2026-12-13: 15 of 15 new SSH
+sessions got in while connected, also from addresses that changed. As a precaution, `connect.sh` also adds a `/32` route for your
+SSH client's IP (from `$SSH_CONNECTION`) via the normal gateway.
+
+**Not measured:** SSH with the other protocols while your address changes, with the kill switch on, or on Windows and macOS. There,
+do connect, test and disconnect in one session, or keep the whole range you connect from outside the tunnel first. On Linux, for
+Google Cloud's IAP:
+
+```sh
+sudo ip route add 35.235.240.0/20 $(ip route show default | head -1 | cut -d' ' -f2-5)   # before connect
+sudo ip route del 35.235.240.0/20                                                        # after disconnect
+```
 
 **Locked out anyway?** Use the cloud's serial console, or reboot the VM. The tunnel and routes are not
 persistent, and the service starts with no session. Then run `sudo sentinel-dvpnd doctor --instance c1`.
 It reports a leftover persisted kill switch if there is one.
 
+## Uninstall
+
+**First empty the keys.** Go on only when this answers `"ok":true`; on `close-wait`, run it again after the 2 hours. The
+device key is deleted below, and any SOL still on it would be lost.
+
+```sh
+sh direct/close-all.sh --to <address> --yes
+```
+
+Your owner key stays in `~/.sentinel-dvpn/keys/owner.json`.
+
+**Linux**:
+
+```sh
+sudo sentinel-dvpnd service uninstall --instance c1
+sudo rm -rf /var/lib/sentinel-dvpn/c1 /run/sentinel-dvpn/c1 /etc/sentinel-dvpn/c1.env
+if sudo rmdir /var/lib/sentinel-dvpn; then
+  sudo rm -rf /etc/sentinel-dvpn /run/sentinel-dvpn /usr/local/lib/sentinel-direct /usr/local/bin/sentinel-dvpnd /usr/local/bin/sentinel-dvpn
+  for d in /etc/wireguard /etc/amnezia/amneziawg /etc/openvpn/client /etc/openvpn/server /etc/hysteria /usr/local/etc/v2ray /usr/local/etc/xray; do sudo rm -rf "$d/sentinel-dvpn"; done
+fi
+rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/sentinel-direct"
+```
+
+The packages installed with apt (WireGuard, OpenVPN and others) stay.
+
+**macOS**, from the user that installed it:
+
+```sh
+while sudo launchctl print system/co.sentinel.direct.sentinel-dvpnd.c1 >/dev/null 2>&1; do sudo launchctl bootout system/co.sentinel.direct.sentinel-dvpnd.c1; sleep 2; done
+sudo rm -f /Library/LaunchDaemons/co.sentinel.direct.sentinel-dvpnd.c1.plist
+for f in sentinel-dvpn sentinel-dvpnd jq; do case "$(readlink /usr/local/bin/$f)" in /Library/SentinelDirect/*) sudo rm -f /usr/local/bin/$f ;; esac; done
+sudo rm -rf "/Library/Application Support/sentinel-dvpn/c1"
+sudo rm -rf /Library/SentinelDirect /Library/Logs/SentinelDirect
+rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/sentinel-direct"
+sudo rmdir "/Library/Application Support/sentinel-dvpn" && sudo dseditgroup -o delete sentinel-dvpn
+```
+
+`Directory not empty` on the last line is normal when the app is installed: the folder and the group are then still in use.
+
+**Windows**, in an administrator PowerShell:
+
+```powershell
+& "$env:ProgramFiles\Agentic Privacy\bin\sentinel-dvpnd.exe" service uninstall --instance c1
+Remove-Item -LiteralPath "$env:ProgramData\sentinel-dvpn\c1" -Recurse -Force        # settings, log, device key
+Remove-Item -LiteralPath "$env:ProgramFiles\Agentic Privacy" -Recurse -Force
+if (Test-Path -LiteralPath "$env:LOCALAPPDATA\sentinel-direct") { Remove-Item -LiteralPath "$env:LOCALAPPDATA\sentinel-direct" -Recurse -Force }
+# the kit's entry in the machine PATH, every other entry unchanged
+$k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $true)
+$k.SetValue('Path', ((("" + $k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')) -split ';' | Where-Object { $_ -and $_ -ne "$env:ProgramFiles\Agentic Privacy\bin" }) -join ';'), 'ExpandString')
+$k.Close()
+# the desktop app uses an adapter of the same name: delete it only when no other instance is installed
+if (-not (Get-Service -Name 'sentinel-dvpnd$*')) { & "$env:ProgramFiles\OpenVPN\bin\tapctl.exe" delete "OpenVPN Wintun" }
+```
+
+WireGuard, AmneziaWG and OpenVPN stay installed as normal Windows programs; remove them in Settings > Apps if nothing else
+uses them.
 
 ## Reference
 
 [DIRECT-REFERENCE.md](DIRECT-REFERENCE.md): the output contract, every raw command step by step, the
-money rules, every error message with its code and fix, building your own client, Windows, and the
-upstream gaps.
+money rules, every error message with its code and fix, and the upstream gaps.
 
 # file: docs/BUILD-YOUR-OWN-CLIENT.md
 
@@ -1071,7 +1136,8 @@ Stream channels skip the wait: `close_channel` directly (`start_close_channel` �
 3. **How much.** The rent is the rent-exempt minimum for the account size. Measured on devnet on
    2026-11-20 (`getMinimumBalanceForRentExemption`): User 117 B = **1 244 600** lamports, Channel
    299 B = **2 169 160**, Grant 201 B = 1 671 320. The open in §10 moved exactly 1 244 600 + 2 169 160
-   + 5 000 fee lamports out of the wallet.
+   + 5 000 fee lamports out of the wallet. On 2026-12-13 the same accounts needed 630 875, 1 099 525 and 847 175:
+   read it each time.
 4. **The 0-or-rent-exempt rule (Solana runtime, not dvpn).** After any transaction, a plain wallet
    account must hold either **0 lamports or at least the rent-exempt minimum for 0 bytes**. Otherwise
    the transaction fails (`InsufficientFundsForRent`). So never drain a fee payer to a few lamports,
@@ -1348,21 +1414,21 @@ A preview also says who gets paid, the fee and the rent:
 | `comesBack` | yes, no, unspent-part (escrow: what the node does not redeem) or yours (a send between your own keys) |
 | `feeLamports` | the network fees this step pays |
 | `feeSource` | how the fee was counted: fixed, 5000 lamports per signature, one signature per transaction |
-| `rentLamports` | the rent this step pays for new accounts (it comes back when they close, except the user account) |
-| `rentSource` | where the rent amounts come from: measured on devnet on 2026-11-20 |
+| `rentLamports` | the rent this step pays for new accounts (it comes back when they close) |
+| `rentSource` | where the rent amounts come from: read from the network now or, when it does not answer, measured on devnet on 2026-11-20 |
 
-Every script at a glance (amounts measured on devnet on 2026-11-20, see "Money rules"; the preview `what`
-names the exact ones):
+Every script at a glance (rent read on devnet on 2026-12-13, see "Money rules"; the preview names the exact
+amounts). On Windows each script has the same name with `.ps1`:
 
 | Script | Does | Costs (who gets it) | Prints (`next`) | Undo |
 |---|---|---|---|---|
-| `sudo sh direct/install.sh` | installs the two tools (checked against `SHA256SUMS`), makes the owner key, registers the daemon service (it starts in `connect.sh`, once the grant exists) | nothing on chain | `owner`, `device` (`next`: fund) | `sudo systemctl disable --now` the `sentinel-dvpnd` socket and service (instance `c1`); keep the owner key |
+| `sudo sh direct/install.sh` | installs the two tools (checked against `SHA256SUMS`), makes the owner key, registers the daemon service (it starts in `connect.sh`, once the grant exists) | nothing on chain | `owner`, `device` (`next`: fund) | [DIRECT.md](DIRECT.md#uninstall), "Uninstall"; keep the owner key |
 | `sh direct/fund-request.sh` | prints the one funding message; `--wait` waits | nothing | `funded` (`next`: `connect.sh`) | not needed |
 | `sh direct/fund-device.sh --yes` | sends `--sol` SOL (default 0.02) from the owner to the device | that SOL to the device (yours) + a 5000-lamport fee | `signature`, `deviceLamports` | not needed (the device spends it on fees and rent) |
-| `sh direct/connect.sh --yes` | first run: grant + delegate (the spending cap); then opens a channel and connects | the deposit (escrow; the node gets only what it redeems) + rent: grant 0.00167 SOL (owner), channel 0.00217 SOL and user account 0.00124 SOL once (device) + fees | `exitIp`, `node`, `channel` (`next`: `disconnect.sh`) | `disconnect.sh`, then `refund.sh --yes` |
+| `sh direct/connect.sh --yes` | first run: grant + delegate (the spending cap); then opens a channel and connects | the deposit (escrow; the node gets only what it redeems) + rent: grant 0.00085 SOL (owner), channel 0.0011 SOL and user account 0.00063 SOL (device) + fees | `exitIp`, `node`, `channel`, `systemWide` (`true`: all of this computer's traffic uses the tunnel; `false`: only what you send through `proxy`, as with V2Ray / Xray on Linux) (`next`: `disconnect.sh`) | `disconnect.sh`, then `refund.sh --yes` |
 | `sh direct/disconnect.sh` | ends the session | nothing (signs nothing) | `spent`, `tunnel` (`next`: `refund.sh`) | `connect.sh --yes` |
-| `sh direct/status.sh` | shows the live session, look only (session, node, protocol, channel, exit IP) | nothing (signs nothing) | `connected` (`next`: null, or `sh direct/disconnect.sh  # only if this run started the session`) | nothing to undo |
-| `sh direct/refund.sh --yes` | starts closing, after 2 h closes, withdraws | fees; the unspent escrow and the channel rent come back | `closeAfter`, then `userBalance` (`next`: wait, then run it again) | not needed; `--revoke` also closes the grant (its rent comes back) |
+| `sh direct/status.sh` | shows the live session, look only (session, node, protocol, channel, exit IP) | nothing (signs nothing) | `connected`; `tunnel-failed` (exit 1) when a session is active but traffic does not go through it (`next`: null, or `sh direct/disconnect.sh  # only if this run started the session`) | nothing to undo |
+| `sh direct/refund.sh --yes` | starts closing, after 2 h closes, withdraws | fees; the unspent escrow and the channel rent come back | `closeAfter`, then `userBalance` (`next`: wait, then run it again) | not needed; `--revoke` also closes the grant (its rent comes back). It closes every grant of the owner, including those of other machines that use the same owner key; the preview names each one |
 | `sh direct/close-all.sh --to <address> --yes` | disconnect, refund + revoke, then sends all tDVPN and SOL from both keys to `<address>` and closes the owner's token account (its rent goes there too). It builds and signs the sends itself, like `fund-device.sh` (`python3` + `openssl`; no app, no Solana CLI) | fees only | the three send signatures, all balances 0 | not needed |
 
 `money` is always exactly one of Path A's four classes:
@@ -1377,15 +1443,15 @@ names the exact ones):
 | Exit | Meaning | Example `code` |
 |---|---|---|
 | 0 | ok | |
-| 1 | failed (every code not listed below) | `session-active`, `device-sol`, `device-permission`, `node-gone`, `node-stale`, `no-nodes`, `daemon-unavailable`, `tunnel-failed`, `close-wait`, `unknown`, and `rpc-unavailable` when money is not `none` |
+| 1 | failed (every code not listed below) | `session-active`, `device-sol`, `device-permission`, `node-gone`, `node-stale`, `node-unreachable`, `no-nodes`, `daemon-unavailable`, `tunnel-failed`, `close-wait`, `unknown`, and `rpc-unavailable` when money is not `none` |
 | 2 | needs `--yes` (a preview; nothing was signed) | `needsConfirm` |
-| 3 | usage (Path A prints no JSON here; Path B does) | `usage`, `needs-root`, `tool-missing`, `escrow-too-small`, `escrow-below-minimum` |
+| 3 | usage (Path A prints no JSON here; Path B does) | `usage`, `needs-root`, `tool-missing`, `escrow-too-small`, `escrow-below-minimum`, `protocol-missing` (with money `none`; else 1), `unsupported-arch` |
 | 4 | needs you or your funder; nothing was paid | `not-funded`, `spending-limit`, `price-cap`, `no-wallet`, `keyfile-missing`, `no-token-account` |
 | 5 | refused for safety | `checksum-mismatch`, `key-unsafe`, `insecure-key`, `tx-mismatch` (Path B only; Path A uses 5 for its kill-switch codes) |
 | 6 | network or RPC, and no deposit can be open | `rpc-busy`, `rpc-unavailable` with money `none`, `download-failed` |
 
-Each exit class is tested by `sh direct/faults.sh`. The run on Azure Ubuntu 24.04 on 2026-11-20 at 21:08Z gave
-114 pass, 0 fail. Lines from that run for exits 4, 5 and 6 (case, code, exit, money):
+Each exit class is tested by `sh direct/faults.sh`. The run on Ubuntu 24.04 on 2026-12-13 gave 309 pass, 0 fail
+([PROOF.md](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/blob/main/docs/PROOF.md)). Example lines for exits 4, 5 and 6 (case, code, exit, money), from an earlier run:
 
 ```text
 no-key                 code=no-wallet            exit=4 money=none    | PASS
@@ -1399,7 +1465,7 @@ rpc-429-start          code=rpc-busy             exit=1 money=unclear | PASS   (
 ```
 
 The exit numbers, the `money` classes and the `code` names are Path A's (`devnet-dvpn`, see
-[AGENT-COMMANDS.md](AGENT-COMMANDS.md)). When a Path B failure has a Path A twin it uses the same
+[AGENT-COMMANDS.md](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/blob/main/docs/AGENT-COMMANDS.md)). When a Path B failure has a Path A twin it uses the same
 name; codes with no Path A twin are Path B only:
 
 | Path B `code` | Path A `code` | When |
@@ -1408,15 +1474,22 @@ name; codes with no Path A twin are Path B only:
 | `close-wait`, `not-closing`, `nothing-to-withdraw` | (none: Path A's `settle run` does the wait for you) | refund steps run by hand |
 | `no-session`, `wrong-account`, `usage`, `needs-root`, `tool-missing`, `checksum-mismatch`, `no-device`, `install-failed`, `download-failed`, `build-failed`, `route-failed`, `session-dropped`, `step-failed`, `interrupted`, `sweep-incomplete`, `no-token-account`, `key-unsafe` | (none) | raw CLI and install cases (`no-device`: the daemon instance has no device key; run `sudo sh direct/install.sh`) |
 | `tx-mismatch` | (none) | `fund-device.sh`, `close-all.sh` (the sends this kit builds and signs itself): before signing, `direct/soltx.py check` decodes the built message from its bytes and compares signer, programs, accounts and amounts with the intended send, and `fund-device.sh` also with its preview's payee. Any difference: nothing is signed or sent (W30) |
-| `unsupported-os` | (none: the app runs on every OS) | any script, `build.sh` too, on a host that is not Linux (macOS, Windows): Path B runs on Linux only today. Nothing runs; `next` shows the app (Path A). `VERIFY_ONLY=1 sh direct/build.sh` still cross-builds the Linux files to compare their SHA-256 |
+| `unsupported-os` | (none: the app runs on every OS) | a script on a system it is not for: `direct/*.sh` run on Linux and macOS, `direct/*.ps1` on Windows, `build.sh` on Linux only. Nothing runs; `next` shows this row. The app (Path A, https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet) covers every system. `VERIFY_ONLY=1 sh direct/build.sh` still cross-builds the Linux files to compare their SHA-256 |
 | `insecure-key`, `keyfile-missing`, `escrow-too-small` | (Path A's `keyfile-mode` is exit 4; Path A has no twin for the other two) | `insecure-key`: with `--yes`, the owner key file has a mode other than 600/400 (a preview only warns, in `warnings[]`); `keyfile-missing`: `KEYFILE=` / `OWNER_KEYFILE=` names no file (the default key is never used instead); `escrow-too-small`: `ESCROW` is below the node's first 100 MB block. Nothing is signed in any of them |
 | `escrow-below-minimum` | (none) | `connect.sh`: the daemon refused the channel open ("channel escrow below node minimum") before any deposit; money `none`, and the node routes connect.sh added are removed. `next`: `env -u ESCROW sh direct/connect.sh` (W77) |
+| `unsupported-arch` | (none: the apps ship x64 Linux/Windows and Apple silicon macOS) | `install`: the standalone bundle has no build for this CPU (today: linux-amd64, windows-amd64, darwin-arm64); exit 3, money `none`; `next` names the app for this OS |
+| `protocol-mismatch` | Path B only | `connect.sh`: the node lists several protocols and started a different one; a deposit is open (money `open`, exit 1); `next` = `sh direct/disconnect.sh && sh direct/refund.sh`. Without `NODE=`, connect picks single-protocol nodes first |
+| `node-unreachable` | Path B only | `connect.sh`/`connect.ps1`: the deposit opened (channel on chain) but the node never answered the session start (`/v1/sessions` timed out). Money `open` (not `unclear`: the channel is known), exit 1; `next` = `sh direct/refund.sh` (Windows: `refund.ps1`), which starts the close; the deposit comes back after the 2 h close wait. Pick another node with `NODE=` |
+| `protocol-missing` | Path B only | the daemon cannot find `PROTOCOL`'s programs (doctor rows `service_binaries_<p>` / `service_userspace_<p>`, or "binary not found" at session start); `next` = `sudo sh direct/install.sh`, then the same command |
+| `no-nodes` (per protocol) | `no-nodes` | `connect.sh`: no live node of `PROTOCOL`; `next` names a protocol that has live nodes (`PROTOCOL=<p> sh direct/connect.sh`), else `sleep 60` and the same command |
 
 ## Step by step (what the scripts run)
 
 ### 1. Get the tools
 
-Prebuilt (release `direct-v1`, checked against `direct/SHA256SUMS`) or built from source:
+The normal way is the one-line install in [DIRECT.md](DIRECT.md): the release `direct-v2`, every file checked. This section
+builds both tools from Sentinel's public source instead (Linux; the same bytes as the older release `direct-v1`,
+`direct/SHA256SUMS`):
 
 ```sh
 sh direct/build.sh
@@ -1486,7 +1559,7 @@ Ask for both at once:
 - owner: tDVPN to spend (the ask is 2 × the market p75 price × `UNITS`: 100 tDVPN today; see "Market defaults" in step 5) + 0.01 SOL
 - device: 0.03 SOL
 
-The device needs about 0.0022 SOL per new channel (rent + fee), so 0.03 SOL covers ~12 channels.
+The device needs about 0.0011 SOL per new channel (rent + fee), so 0.03 SOL covers more than 20 open channels.
 The public Sentinel tools have no SOL transfer command. If your funder sent everything to the owner,
 move the device's share yourself:
 
@@ -1521,7 +1594,7 @@ sentinel-dvpn wallet approve-delegate --amount-base-units 20000
 
 - `--allowance` is in tDVPN base units. It is the most the device can ever lock into channels for you.
   Each new channel's escrow is charged against it, and it is **not** given back when a channel closes.
-  After two 1-tDVPN channels a 5-tDVPN cap read 3000000. connect.sh opens it at 10 deposits at the picked node's price (0.02 tDVPN today: 10 × 0.002); the preview names it, and `ALLOWANCE=<base units>` sets another.
+  After two 1-tDVPN channels a 5-tDVPN cap read 3000000. connect.sh opens it at 10 deposits at the picked node's price (500 tDVPN at 50 tDVPN/GB); the preview names it, and `ALLOWANCE=<base units>` sets another.
 - `approve-delegate` lets the program move up to that much from your token account. Set it to the same amount.
 - `788529152` (`0x2f000000`) is the client permission set the daemon's `doctor` asks for.
 - To see what is left: `sentinel-dvpn grant search --granter <owner> --grantee <device>`.
@@ -1540,21 +1613,38 @@ sentinel-dvpn node search --service wireguard --live      # JSON array; sort by 
 sentinel-dvpn node inspect <node address>                 # verifies signed metadata; "health":{"status":"ok"}
 ```
 
-`channel_price_per_gb` is in tDVPN base units per GB. The node we used charged 2000 (0.002 tDVPN per GB).
+`channel_price_per_gb` is in tDVPN base units per GB. Prices change: the cheapest node that runs only WireGuard asked 5000000 (5 tDVPN per GB) on 2026-12-11 and 50000000 on 2026-12-12.
 `connect.sh` does this pick for you, with the rules below.
 
 **Market defaults (no fixed amounts).** Every amount comes from the live node list
 (`sentinel-dvpn node search --service wireguard --live`, price field `channel_price_per_gb`):
 
-| Number | Rule | Today (2026-11-20, 7 live WireGuard nodes) | Override |
+| Number | Rule | On 2026-12-12 (prices change: read the preview) | Override |
 |---|---|---|---|
 | price cap | p75 of the live prices, after dropping prices above 10 × p50; 50 tDVPN/GB if fewer than 3 nodes; never below `ALLOWANCE` / 10 | 50 tDVPN/GB | `MAX_PRICE=<tDVPN per GB>` |
-| node | the cheapest node at or below the cap | `E5o54jGD…`, 0.002 tDVPN/GB | `NODE=<address>` |
-| escrow (one deposit) | the node's price × `UNITS` (GB, default 1) | 0.002 tDVPN | `ESCROW=<base units>`, `UNITS=<GB>` |
-| grant cap | 10 × the escrow of the picked node (a running total: closes do not give it back) | 0.02 tDVPN | `ALLOWANCE=<base units>` |
-| tDVPN ask (fund-request) | 2 × p75 × `UNITS` | 100 tDVPN | `WANT_DVPN=<base units>` |
-| tDVPN minimum ("funded") | one deposit at the price the node pick would use | 0.002 tDVPN | `MIN_DVPN=<base units>` |
+| node | the cheapest node at or below the cap that runs only the protocol you asked for (a node with several may start another one) | 50 tDVPN/GB | `NODE=<address>` |
+| escrow (one deposit) | the node's price × `UNITS` (GB, default 1) | 50 tDVPN | `ESCROW=<base units>`, `UNITS=<GB>` |
+| grant cap | 10 × the escrow of the picked node (a running total: closes do not give it back) | 500 tDVPN | `ALLOWANCE=<base units>` |
+| tDVPN ask (fund-request) | two deposits, at p75 or at the planned price, whichever is higher (2 × `ESCROW` if set) | 100 tDVPN | `WANT_DVPN=<base units>` |
+| tDVPN minimum ("funded") | the deposit that connect's preview shows with the same settings | 50 tDVPN | `MIN_DVPN=<base units>` |
 | SOL | ask owner 0.01, device 0.03; funded at owner 0.005, device 0.01 | | `MIN_OWNER_SOL`, `MIN_DEVICE_SOL` |
+
+**Installer settings.** Set them before the command; with `sudo`, after `sudo`.
+
+| Setting | For | What it does |
+|---|---|---|
+| `DIR` | `get.sh`, `get.ps1` | the folder for the scripts (default: `agentic-privacy` in the current folder) |
+| `KEYFILE` | `get`, `install` | an owner key file you already have; it is copied in and never replaces another key |
+| `OWNER` | `get`, `install` | the owner's address, when the key is kept somewhere else |
+| `SKIP_PROTOCOLS` | `get`, `install` | protocols to leave out, for example `"amneziawg"` |
+| `KILL_SWITCH` | `get`, `install` | `on` or `off`. Default: off on the first install; a rerun keeps the value you have |
+| `INSTANCE` | all | the service's name on this computer (default `c1`); use the same one for every script |
+| `BUNDLE_URL`, `BUNDLE_DIR` | `install` | take the bundle from another release URL, or from a folder you already unpacked |
+| `BUNDLE_SUMS_SHA256` | `install` | accept only a `SHA256SUMS` with this hash (`get` sets it) |
+| `RELEASE_FILE` | `install` | a file naming the release and its hash (default: `direct/RELEASE`, written by `get`) |
+| `BUILD=1` | `install.sh`, Linux | build both tools from Sentinel's public source instead |
+| `FOREGROUND=1` | `install.sh` | register no service; run the daemon yourself |
+| `RPC_URL` | all | your own Solana devnet RPC, when the public one is too busy |
 
 When the cheapest node is above the cap, `connect.sh` refuses with `price-cap` (exit 4, money `none`)
 and names the number, for example: `cheapest matching node above the cap: 60 tDVPN/GB (cap 50); set MAX_PRICE=60`,
@@ -1614,6 +1704,7 @@ sentinel-dvpn user search --owner <owner>                            # .value.ba
 sentinel-dvpn user withdraw-user-balance                             # user balance -> your token account
 ```
 
+- **What a short session can cost.** The device signs for traffic in blocks of 100 MB, in advance, and a node may collect everything signed. On the 6 channels with traffic in our Linux tests (2026-12-12, most of them on the public-source daemon), one node collected the whole block (5.2 tDVPN at 52 tDVPN/GB, for a 5 MB session), one collected the measured use, and four collected nothing. `spent` in disconnect's answer is the measured use, not the final charge. The final charge is known when the 2 h wait ends: a node can still collect after `refund.sh --yes` starts the close.
 - The 2 h wait lets the node redeem the vouchers you signed. `refund.sh` (preview) lists what is due now; `refund.sh --yes` does it and prints the exact time to run it again.
 - Do **not** pass `--grant` when the owner signs. We did, and got `ConstraintSeeds (2006)`; the grant is only for the device key.
 - When a channel closes, its rent goes back to its `rent_recipient`, which is the device key that paid it
@@ -1621,16 +1712,19 @@ sentinel-dvpn user withdraw-user-balance                             # user bala
 - To end the cap completely: `sh direct/refund.sh --revoke --yes` runs `grant close-grant` (grant rent goes back to
   the owner) and `wallet revoke-delegate`.
 
-## Money rules, measured on 2026-11-20
+## Money rules
+
+Rent is what devnet asked on 2026-12-13. The network changes it (it was about twice as much on 2026-11-20); the preview shows
+the amount of the day. An account returns the rent it was opened with.
 
 | Item | Amount | Comes back? |
 |---|---|---|
 | channel escrow | what you pass (connect.sh: the node price × `UNITS`) | the unspent part, after close + withdraw |
 | node charges | what `spent` shows (12 base units for 50 s / 5.5 MB) | no, that is the price |
 | grant allowance | charged per new channel escrow | no; raise it with `grant update-grant` |
-| grant rent (owner) | 1671320 lamports | yes, on `grant close-grant` |
-| user account rent (device) | 1244600 lamports, once | to the device, when the user account closes |
-| channel rent (device) | 2169160 lamports per channel | yes, to the device on `close-channel` |
+| grant rent (owner) | 847175 lamports | yes, on `grant close-grant` |
+| user account rent (device) | 630875 lamports, with the first deposit | yes, to the device: the last withdraw closes the account when no deposit is left |
+| channel rent (device) | 1099525 lamports per channel | yes, to the device on `close-channel` |
 | fees | 5000 lamports per transaction | no |
 
 ## If something fails
@@ -1663,7 +1757,7 @@ Raw `sentinel-dvpn` exits with code 1 on every failure, usage errors included, a
 ### Program errors (client flow)
 
 Find the number as `Error Number: N` or `custom program error: 0x…` in the output. The source is the
-IDL `errors` list at 26de5240; 6033, 6035 and 6049 were produced live on devnet. The full version with a "where" column is in [BUILD-YOUR-OWN-CLIENT.md](BUILD-YOUR-OWN-CLIENT.md) §9.
+IDL `errors` list at 26de5240; 6033, 6035 and 6049 were produced live on devnet. The full version with a "where" column is in [BUILD-YOUR-OWN-CLIENT.md](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/blob/main/docs/BUILD-YOUR-OWN-CLIENT.md) §9.
 
 | Message | Meaning | Money moved | Script `code` / exit | Fix |
 |---|---|---|---|---|
@@ -1704,7 +1798,7 @@ numbers in 6000–6050 belong to governance, node, provider and plan instruction
 
 ## Build your own client
 
-Worked examples in Go and TypeScript (read, open channel, close channel): [`build-your-own-client/`](build-your-own-client/).
+Worked examples in Go and TypeScript (read, open channel, close channel): [`build-your-own-client/`](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/tree/main/docs/build-your-own-client).
 
 - Program id `J52dyXW3a6mkatvrQct3fo6dA9vqUtcsdBt5gGqrTBXs`, mint `Hen2LVP6KooGaXEvdSyCHWghsEY4gLLn7wix8z6zHFSa` (6 decimals), devnet.
 - IDL: [`sentinel-programs/idl/dvpn.json`](https://github.com/sentinel-official/sentinel-solana/blob/26de52407c5b722cfecad1772dcbeefd984ef6d0/sentinel-programs/idl/dvpn.json).
@@ -1727,11 +1821,14 @@ Worked examples in Go and TypeScript (read, open channel, close channel): [`buil
   `WatchSession`, `ListSessions`, `ListChannels` and `ListTickets`
   ([`daemon.proto`](https://github.com/sentinel-official/sentinel-solana/blob/26de52407c5b722cfecad1772dcbeefd984ef6d0/sentinel-go-sdk/daemon/v1/daemon.proto)).
 
-## Windows (Windows 11 x64, 2026-11-20): runs, but the tunnel is not routed (gap W-1)
+## Windows by hand with the upstream daemon (Windows 11 x64, 2026-11-20): the tunnel is not routed (gap W-1)
+
+This section is about building the unpatched upstream daemon yourself. The `direct/*.ps1` scripts use the patched
+daemon from the Windows bundle instead; what is proven with them is in [PROOF.md](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/blob/main/docs/PROOF.md).
 
 **Status: not proven.** Every step below works on Windows, from build to close start. But traffic does
-not go through the tunnel: during the session, the exit IP was the machine's own IP. The direct/ scripts
-are Linux-only. What was proven, on upstream 26de5240: the session went active on `dvpn-c1`, but the exit IP stayed the VM's own, and the daemon installed no route through `dvpn-c1`.
+not go through the tunnel: during the session, the exit IP was the machine's own IP.
+What was proven, on upstream 26de5240: the session went active on `dvpn-c1`, but the exit IP stayed the VM's own, and the daemon installed no route through `dvpn-c1`.
 
 Build (Go 1.27.3; `make` is not needed):
 
@@ -2126,7 +2223,7 @@ A network failure after which a deposit may be open exits 1. Exit 5 can still fo
 # file: direct/install.sh
 
 #!/bin/sh
-# ─── direct/install.sh: install Sentinel's own client tools for Solana devnet (Linux, no app) ───
+# ─── direct/install.sh: install Sentinel's own client tools for Solana devnet (Linux / macOS, no app) ───
 #
 #   sudo sh direct/install.sh       # from your normal user; creates your owner key if you have none
 #   sudo KEYFILE=$HOME/owner.json sh direct/install.sh   # use a key file you already have (mode 600;
@@ -2134,19 +2231,33 @@ A network failure after which a deposit may be open exits 1. Exit 5 can still fo
 #
 # What it does, in order (each command is printed before it runs; safe to run again):
 #   1. checks it runs as root and finds the user who called sudo
-#   2. apt-get installs wireguard-tools, jq, curl
-#   3. puts sentinel-dvpnd + sentinel-dvpn in /usr/local/bin: from the release direct-v1, checked
-#      against SHA256SUMS; or BUILD=1 builds them from the public source with direct/build.sh
-#   4. sentinel-dvpnd init --instance c1 (client role, public devnet RPC). This creates the DEVICE
+#   2. gets the bundle and checks every file against its SHA-256 before anything is installed:
+#        BUNDLE_DIR=<dir>  an unpacked bundle you already have (bin/, v2ray/, xray/, hysteria2/, SHA256SUMS)
+#        BUNDLE_URL=<url>  the standalone release: SHA256SUMS + standalone-<os>-<arch>.tar.gz
+#                          BUNDLE_SUMS_SHA256=<hex>: refuse a SHA256SUMS with any other SHA-256 (get.sh sets it)
+#        neither, but direct/RELEASE is there (get.sh wrote it: line 1 the release URL, line 2 the SHA-256 of its
+#                          SHA256SUMS): that same release, so a plain rerun repairs what get.sh installed
+#        neither           the direct-v1 release (sentinel-dvpnd + sentinel-dvpn, direct/SHA256SUMS) plus V2Ray,
+#                          Xray and Hysteria2 from their publishers, pinned by version + SHA-256 as the Linux app
+#                          (the Linux app's build/deps.lock.json); BUILD=1 builds the two Sentinel binaries with direct/build.sh
+#   3. installs the protocol programs: Linux = WireGuard, OpenVPN, nftables (apt), AmneziaWG (ppa:amnezia, else
+#      the pinned source build), V2Ray / Xray / Hysteria2 from the bundle; macOS = the bundle's tools.
+#      SKIP_PROTOCOLS="amneziawg ..." leaves some out
+#   4. puts sentinel-dvpnd + sentinel-dvpn in place
+#   5. sentinel-dvpnd init --instance c1 (client role, public devnet RPC). This creates the DEVICE
 #      key: a second key that signs and pays fees for the daemon. Your owner key never enters the daemon
-#   5. sets kill_switch = 'off' (see "Remote box" in docs/DIRECT.md: the upstream default 'on'
-#      drops all outbound traffic except the tunnel, which cuts SSH). KILL_SWITCH=on keeps it on
-#   6. registers the systemd service sentinel-dvpnd@c1; connect.sh starts it once the grant exists
-#      (FOREGROUND=1: skip, run it yourself)
-#   7. adds the calling user to the sentinel-dvpn group, so the CLI can reach the daemon socket
+#      An instance that is already there is kept; if its config names another owner: wrong-account, nothing changed
+#   6. a new instance gets kill_switch = 'off' (see "Remote box" in docs/DIRECT.md: the upstream default 'on' drops
+#      all outbound traffic except the tunnel, which cuts SSH). KILL_SWITCH=on or =off sets it; a rerun without
+#      KILL_SWITCH keeps what the instance has
+#   7. registers the service sentinel-dvpnd@c1 with the protocol programs on its PATH; connect.sh starts
+#      it once the grant exists (FOREGROUND=1: skip, run it yourself)
+#   8. adds the calling user to the sentinel-dvpn group, so the CLI can reach the daemon socket
+#   9. asks the daemon (doctor) whether it finds every protocol's programs: protocol-missing if not
 #
 # Env: KEYFILE=<path> (an owner key file you already have, e.g. funded: checked and copied in, see step 0),
-#      OWNER=<base58> (default: the calling user's "owner" key), BUILD=1, KILL_SWITCH=on, FOREGROUND=1
+#      OWNER=<base58> (default: the calling user's "owner" key), BUNDLE_DIR, BUNDLE_URL, BUILD=1, SKIP_PROTOCOLS,
+#      KILL_SWITCH=on|off, FOREGROUND=1
 #      Put them AFTER sudo (sudo KILL_SWITCH=on sh direct/install.sh): sudo drops variables set before it
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -2155,9 +2266,29 @@ STEP=install
 parse_args "$@"
 
 RELEASE_URL=${RELEASE_URL:-https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v1}
+BUNDLE_DIR=${BUNDLE_DIR:-}
+BUNDLE_URL=${BUNDLE_URL:-}
 
 [ "$(id -u)" = 0 ] || fail "$E_USAGE" needs-root "run as root" "sudo sh direct/install.sh"
 CALLER=${SUDO_USER:-}
+for sp in ${SKIP_PROTOCOLS:-}; do
+  case " $PROTOCOLS " in *" $sp "*) ;; *) fail "$E_USAGE" usage "SKIP_PROTOCOLS names $sp: not one of $PROTOCOLS" "sudo sh direct/install.sh" none ;; esac
+done
+case ${KILL_SWITCH:-} in ''|on|off) ;; *) fail "$E_USAGE" usage "KILL_SWITCH=$KILL_SWITCH: only on or off; nothing was changed" "sudo KILL_SWITCH=off sh direct/install.sh" none ;; esac
+KS_P=${KILL_SWITCH:+KILL_SWITCH=$KILL_SWITCH }   # a retry line keeps your choice
+
+# instance_owner_check <owner>: an instance is bound to the owner it was made for. With another owner key connect.sh
+# would sign a grant as that owner, and the daemon would still deposit from the first owner's tokens. Never re-init over
+# it either: the old device key may hold SOL and open deposits. Called before anything is installed, copied or created.
+instance_owner_check() {
+  [ -f "$CFG" ] || return 0
+  IOWNER=$(sed -nE "s/^owner *= *['\"]([1-9A-HJ-NP-Za-km-z]+)['\"].*/\1/p" "$CFG" | head -n 1)
+  [ -n "$IOWNER" ] || fail "$E_OTHER" install-failed "instance $INSTANCE exists, but $CFG names no owner" "sudo grep -n owner '$CFG'" none "Nothing was changed."
+  [ -n "$1" ] || fail "$E_OPERATOR" no-wallet "instance $INSTANCE ($CFG) belongs to owner $IOWNER, but you have no owner key file; no new key is made for it. Import the key file of that owner" \
+    "sudo ${KS_P}KEYFILE=/path/to/owner.json sh direct/install.sh" none "Nothing was changed."
+  [ "$IOWNER" = "$1" ] || fail "$E_OTHER" wrong-account "instance $INSTANCE ($CFG) belongs to owner $IOWNER, but this run's owner is $1" \
+    "sentinel-dvpn key show owner" none "Nothing was changed."
+}
 
 # ─── 0. KEYFILE=<path>: use an owner key file you already have (checked before anything is installed) ───
 # It must be a 64-number Solana keypair array with mode 600 (or 400). It is copied, mode 600, to the calling
@@ -2165,19 +2296,22 @@ CALLER=${SUDO_USER:-}
 # Refused: another owner key already there (it is never overwritten), or OWNER= naming a different address.
 KEYFILE=${KEYFILE:-}
 if [ -n "$KEYFILE" ]; then
-  [ -n "$CALLER" ] || fail "$E_USAGE" usage "KEYFILE= needs sudo from a normal user (not a root shell)" "sudo KEYFILE=$KEYFILE sh direct/install.sh" none
+  [ -n "$CALLER" ] || fail "$E_USAGE" usage "KEYFILE= needs sudo from a normal user (not a root shell)" "sudo ${KS_P}KEYFILE=$KEYFILE sh direct/install.sh" none
   [ -f "$KEYFILE" ] || fail "$E_OPERATOR" keyfile-missing "KEYFILE=$KEYFILE is not a file; nothing was installed, and no new key is made in its place" \
     "ls -l $(dirname "$KEYFILE")" none
-  KMODE=$(stat -c %a "$KEYFILE")
+  KMODE=$(plat_mode "$KEYFILE")
   case $KMODE in 600|400) ;; *) fail "$E_SAFETY" key-unsafe "KEYFILE=$KEYFILE has mode $KMODE: other users can read it (it is a plain secret key)" \
-    "chmod 600 $KEYFILE && sudo KEYFILE=$KEYFILE sh direct/install.sh" none ;; esac
+    "chmod 600 $KEYFILE && sudo ${KS_P}KEYFILE=$KEYFILE sh direct/install.sh" none ;; esac
   need python3   # reads the key file's address; missing python3 is tool-missing, not "not a keypair"
   # the next shows only the file's size and type, never its bytes (it is a secret key)
   KADDR=$(python3 -I "$HERE/soltx.py" pubkey "$KEYFILE" 2>/dev/null) \
     || fail "$E_USAGE" usage "KEYFILE=$KEYFILE is not a 64-number Solana keypair array" "wc -c $KEYFILE" none
   [ -z "${OWNER:-}" ] || [ "$OWNER" = "$KADDR" ] \
-    || fail "$E_OTHER" wrong-account "KEYFILE=$KEYFILE is $KADDR, but OWNER=$OWNER" "sudo KEYFILE=$KEYFILE sh direct/install.sh" none
-  CHOME=$(getent passwd "$CALLER" | cut -d: -f6)
+    || fail "$E_OTHER" wrong-account "KEYFILE=$KEYFILE is $KADDR, but OWNER=$OWNER" "sudo ${KS_P}KEYFILE=$KEYFILE sh direct/install.sh" none
+  instance_owner_check "$KADDR"
+  CHOME=$(plat_user_home "$CALLER")
+  [ -n "$CHOME" ] || fail "$E_OTHER" install-failed "cannot find the home folder of $CALLER" "sudo ${KS_P}KEYFILE=$KEYFILE sh direct/install.sh" none
+  CGROUP=$(plat_user_group "$CALLER")
   DEST=$CHOME/.sentinel-dvpn/keys/owner.json
   if [ -f "$DEST" ]; then
     HAVE=$(python3 -I "$HERE/soltx.py" pubkey "$DEST" 2>/dev/null) || HAVE=unreadable
@@ -2185,55 +2319,164 @@ if [ -n "$KEYFILE" ]; then
       "sentinel-dvpn key show owner" none "Nothing was changed. Move that file away yourself if you mean to replace it."
     echo "KEYFILE: $DEST already holds $KADDR; keeping it" >&2
   else
-    step "$E_OTHER" install-failed "sudo KEYFILE=$KEYFILE sh direct/install.sh" none \
-      install -d -m 700 -o "$CALLER" -g "$(id -gn "$CALLER")" "$CHOME/.sentinel-dvpn" "$CHOME/.sentinel-dvpn/keys"
-    step "$E_OTHER" install-failed "sudo KEYFILE=$KEYFILE sh direct/install.sh" none \
-      install -m 600 -o "$CALLER" -g "$(id -gn "$CALLER")" "$KEYFILE" "$DEST"
+    step "$E_OTHER" install-failed "sudo ${KS_P}KEYFILE=$KEYFILE sh direct/install.sh" none \
+      install -d -m 700 -o "$CALLER" -g "$CGROUP" "$CHOME/.sentinel-dvpn" "$CHOME/.sentinel-dvpn/keys"
+    step "$E_OTHER" install-failed "sudo ${KS_P}KEYFILE=$KEYFILE sh direct/install.sh" none \
+      install -m 600 -o "$CALLER" -g "$CGROUP" "$KEYFILE" "$DEST"
   fi
   OWNER=$KADDR
+elif [ -f "$CFG" ]; then
+  # a rerun without KEYFILE: the owner it will use is OWNER=, else your own key file (section 5 reads the same one)
+  if [ -n "${OWNER:-}" ]; then
+    instance_owner_check "$OWNER"
+  elif [ -n "$CALLER" ]; then
+    CKEY=$(plat_user_home "$CALLER")/.sentinel-dvpn/keys/owner.json
+    if [ ! -f "$CKEY" ]; then
+      instance_owner_check ""   # section 5 would make a NEW owner key, which can never fit this instance
+    else
+      CADDR=$(sudo -u "$CALLER" sentinel-dvpn key show owner 2>/dev/null | jq -r '.public_key // empty' 2>/dev/null) || CADDR=""
+      if [ -n "$CADDR" ]; then instance_owner_check "$CADDR"
+      else echo "could not read the address of $CKEY yet; it is compared with the instance's owner after the CLI is installed" >&2; fi
+    fi
+  fi
 fi
 
-# ─── 1. packages ───
-if ! command -v wg >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
-  step "$E_NETWORK" download-failed "sleep 60 && sudo sh direct/install.sh" none apt-get update -qq
-  step "$E_OTHER" install-failed "sudo apt-get install -y wireguard-tools jq curl && sudo sh direct/install.sh" none env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard-tools jq curl
-fi
-
-# ─── 2. binaries ───
+# ─── 1. CPU ───
 case $(uname -m) in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
-  *) fail "$E_OTHER" unsupported "unsupported CPU $(uname -m)" "grep -n Needs docs/DIRECT.md" ;;
+  *) fail "$E_USAGE" unsupported-arch "this CPU is $(uname -m): the standalone bundle is built for amd64 (and arm64 where listed); nothing installed. Use the app (Path A): https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet" "grep -n unsupported-arch docs/DIRECT-REFERENCE.md" none ;;
 esac
-if [ "${BUILD:-0}" = 1 ]; then
-  [ -n "$CALLER" ] || fail "$E_USAGE" usage "BUILD=1 needs sudo from a normal user" "sudo BUILD=1 sh direct/install.sh"
-  brc=0; run sudo -u "$CALLER" env PATH="$PATH" ARCHES="$ARCH" sh "$HERE/build.sh" >&2 || brc=$?
-  case $brc in
-    0) ;;
-    5) fail "$E_SAFETY" checksum-mismatch "your build's SHA-256 differs from direct/SHA256SUMS with Go 1.27.3; not installed" "sh direct/build.sh" none ;;
-    *) fail "$E_OTHER" build-failed "direct/build.sh failed (exit $brc): git, make and Go 1.27.3 are needed" "sh direct/build.sh" none ;;
-  esac
-  for tool in sentinel-dvpnd sentinel-dvpn; do
-    step "$E_OTHER" install-failed "sudo sh direct/install.sh" none install -m 0755 "./dist-build/$tool-linux-$ARCH" "/usr/local/bin/$tool"
-  done
-else
-  TMP=$(mktemp -d)
-  step "$E_NETWORK" download-failed "sleep 60 && sudo sh direct/install.sh" none curl -fsSL -o "$TMP/SHA256SUMS" "$RELEASE_URL/SHA256SUMS"
-  for tool in sentinel-dvpnd sentinel-dvpn; do
-    step "$E_NETWORK" download-failed "sleep 60 && sudo sh direct/install.sh" none curl -fsSL -o "$TMP/$tool-linux-$ARCH" "$RELEASE_URL/$tool-linux-$ARCH"
-  done
-  (cd "$TMP" && run sha256sum --ignore-missing -c SHA256SUMS) || fail "$E_SAFETY" checksum-mismatch "SHA-256 mismatch on the downloaded binaries; not installed" "sudo BUILD=1 sh direct/install.sh"
-  for tool in sentinel-dvpnd sentinel-dvpn; do
-    step "$E_OTHER" install-failed "sudo sh direct/install.sh" none install -m 0755 "$TMP/$tool-linux-$ARCH" "/usr/local/bin/$tool"
-  done
-  rm -rf "$TMP"
-fi
-step "$E_OTHER" install-failed "sudo BUILD=1 sh direct/install.sh" none sentinel-dvpn version
+case $(uname -s) in Darwin) OSN=darwin ;; *) OSN=linux ;; esac
+need curl
 
-# ─── 3. owner address ───
+# direct/RELEASE: the release these scripts came with. A rerun without BUNDLE_URL / BUNDLE_DIR / BUILD=1 uses it: the
+# direct-v1 fallback below would put other (public-source) binaries over the installed ones, and macOS has no fallback
+RELEASE_FILE=${RELEASE_FILE:-$HERE/RELEASE}
+if [ -z "$BUNDLE_URL$BUNDLE_DIR" ] && [ "${BUILD:-0}" != 1 ] && [ -e "$RELEASE_FILE" ]; then
+  RF_URL=$(sed -n 1p "$RELEASE_FILE") || RF_URL=""
+  RF_SUM=$(sed -n 2p "$RELEASE_FILE") || RF_SUM=""
+  RF_N=$(awk 'END { print NR }' "$RELEASE_FILE") || RF_N=0
+  if [ "$RF_N" != 2 ] || ! printf '%s\n' "$RF_URL" | grep -Eq '^https://[A-Za-z0-9._~:/%-]+$' || ! printf '%s\n' "$RF_SUM" | grep -Eq '^[0-9a-f]{64}$'; then
+    fail "$E_USAGE" usage "$RELEASE_FILE is damaged (line 1 must be the release URL, line 2 a SHA-256); nothing installed. Run get.sh again, or set BUNDLE_URL=" "cat '$RELEASE_FILE'" none
+  fi
+  BUNDLE_URL=$RF_URL; BUNDLE_SUMS_SHA256=$RF_SUM
+  echo "using the release these scripts came with: $BUNDLE_URL" >&2
+fi
+
+# ─── 2. bundle: every file checked against its SHA-256 before anything is installed ───
+TMP=$(mktemp -d)
+EXIT_EXTRA='rm -rf "$TMP"'
+B=$TMP/bundle
+mkdir -p "$B"
+if [ -n "$BUNDLE_DIR" ]; then
+  [ -f "$BUNDLE_DIR/SHA256SUMS" ] || fail "$E_USAGE" usage "BUNDLE_DIR=$BUNDLE_DIR has no SHA256SUMS" "ls -l $BUNDLE_DIR" none
+  plat_sha256_check "$BUNDLE_DIR/SHA256SUMS" "$BUNDLE_DIR" \
+    || fail "$E_SAFETY" checksum-mismatch "BUNDLE_DIR=$BUNDLE_DIR: a file differs from its SHA256SUMS (above); nothing installed" "env -u BUNDLE_DIR sudo ${KS_P}sh direct/install.sh" none
+  B=$BUNDLE_DIR
+elif [ -n "$BUNDLE_URL" ]; then
+  # a retry keeps the bundle and its pin: without them it would install the direct-v1 release instead
+  BRETRY="sudo ${KS_P}BUNDLE_URL=$BUNDLE_URL ${BUNDLE_SUMS_SHA256:+BUNDLE_SUMS_SHA256=$BUNDLE_SUMS_SHA256 }sh direct/install.sh"
+  BA=standalone-$OSN-$ARCH.tar.gz
+  step "$E_NETWORK" download-failed "sleep 60 && $BRETRY" none curl -fsSL -o "$TMP/SHA256SUMS" "$BUNDLE_URL/SHA256SUMS"
+  # BUNDLE_SUMS_SHA256 (get.sh passes it): the SHA-256 the release's SHA256SUMS must have. Set but empty is refused too
+  if [ -n "${BUNDLE_SUMS_SHA256+set}" ]; then
+    printf '%s  SHA256SUMS\n' "$BUNDLE_SUMS_SHA256" > "$TMP/sums.sum"
+    plat_sha256_check "$TMP/sums.sum" "$TMP" \
+      || fail "$E_SAFETY" checksum-mismatch "$BUNDLE_URL/SHA256SUMS does not have the SHA-256 in BUNDLE_SUMS_SHA256 ($BUNDLE_SUMS_SHA256); nothing installed" "curl -fsSL $BUNDLE_URL/SHA256SUMS" none
+  fi
+  if ! grep -E "^[0-9a-f]{64} [ *]?$BA\$" "$TMP/SHA256SUMS" > "$TMP/archive.sum"; then
+    # the bundle is built per CPU as the patched daemon exists (today linux-amd64 only): no asset = this CPU is not supported yet
+    grep -qE " [ *]?standalone-$OSN-[a-z0-9]+[.]tar[.]gz\$" "$TMP/SHA256SUMS" \
+      && fail "$E_USAGE" unsupported-arch "the standalone bundle has no $OSN-$ARCH build yet (it lists: $(grep -oE "standalone-$OSN-[a-z0-9]+" "$TMP/SHA256SUMS" | tr '\n' ' ')); nothing installed. Use the app (Path A): https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet" "grep -n unsupported-arch docs/DIRECT-REFERENCE.md" none
+    fail "$E_SAFETY" checksum-mismatch "$BUNDLE_URL/SHA256SUMS lists no standalone-$OSN archive; nothing installed" "curl -fsSL $BUNDLE_URL/SHA256SUMS" none
+  fi
+  step "$E_NETWORK" download-failed "sleep 60 && $BRETRY" none curl -fsSL -o "$TMP/$BA" "$BUNDLE_URL/$BA"
+  plat_sha256_check "$TMP/archive.sum" "$TMP" \
+    || fail "$E_SAFETY" checksum-mismatch "$BA differs from $BUNDLE_URL/SHA256SUMS; nothing installed" "sleep 60 && $BRETRY" none
+  step "$E_OTHER" install-failed "sudo ${KS_P}sh direct/install.sh" none tar -xzf "$TMP/$BA" -C "$B"
+  [ -f "$B/SHA256SUMS" ] || fail "$E_SAFETY" checksum-mismatch "$BA has no SHA256SUMS inside; nothing installed" "curl -fsSL $BUNDLE_URL/SHA256SUMS" none
+  plat_sha256_check "$B/SHA256SUMS" "$B" \
+    || fail "$E_SAFETY" checksum-mismatch "a file in $BA differs from its SHA256SUMS (above); nothing installed" "sleep 60 && $BRETRY" none
+else
+  # direct-v1: the two Sentinel binaries (direct/SHA256SUMS), plus the three protocol programs, pinned like the Linux app
+  mkdir -p "$B/bin"
+  if [ "${BUILD:-0}" = 1 ]; then
+    [ -n "$CALLER" ] || fail "$E_USAGE" usage "BUILD=1 needs sudo from a normal user" "sudo ${KS_P}BUILD=1 sh direct/install.sh"
+    brc=0; run sudo -u "$CALLER" env PATH="$PATH" ARCHES="$ARCH" sh "$HERE/build.sh" >&2 || brc=$?
+    case $brc in
+      0) ;;
+      5) fail "$E_SAFETY" checksum-mismatch "your build's SHA-256 differs from direct/SHA256SUMS with Go 1.27.3; not installed" "sh direct/build.sh" none ;;
+      *) fail "$E_OTHER" build-failed "direct/build.sh failed (exit $brc): git, make and Go 1.27.3 are needed" "sh direct/build.sh" none ;;
+    esac
+    for tool in sentinel-dvpnd sentinel-dvpn; do cp "./dist-build/$tool-linux-$ARCH" "$B/bin/$tool"; done
+  else
+    step "$E_NETWORK" download-failed "sleep 60 && sudo ${KS_P}sh direct/install.sh" none curl -fsSL -o "$TMP/SHA256SUMS" "$RELEASE_URL/SHA256SUMS"
+    for tool in sentinel-dvpnd sentinel-dvpn; do
+      step "$E_NETWORK" download-failed "sleep 60 && sudo ${KS_P}sh direct/install.sh" none curl -fsSL -o "$TMP/$tool-linux-$ARCH" "$RELEASE_URL/$tool-linux-$ARCH"
+    done
+    grep -E " [ *]?sentinel-dvpnd?-linux-$ARCH\$" "$TMP/SHA256SUMS" > "$TMP/bin.sum" || : > "$TMP/bin.sum"
+    [ "$(wc -l < "$TMP/bin.sum")" -eq 2 ] && plat_sha256_check "$TMP/bin.sum" "$TMP" \
+      || fail "$E_SAFETY" checksum-mismatch "SHA-256 mismatch on the downloaded binaries; not installed" "sudo ${KS_P}BUILD=1 sh direct/install.sh"
+    for tool in sentinel-dvpnd sentinel-dvpn; do cp "$TMP/$tool-linux-$ARCH" "$B/bin/$tool"; done
+  fi
+  [ "$OSN" = linux ] || fail "$E_USAGE" usage "macOS needs the standalone bundle (BUNDLE_URL= or BUNDLE_DIR=): the direct-v1 release is Linux only" "sh direct/install.sh --help" none
+  # V2Ray / Xray / Hysteria2: the Linux app's build/deps.lock.json (version, url, sha256 per arch). Kept when already in place
+  # with the same pin (PROTO_ROOT/<name>/.pin), so a rerun downloads nothing
+  if [ "$ARCH" = amd64 ]; then
+    PINS="hysteria2 exe https://github.com/apernet/hysteria/releases/download/app/v2.13.0/hysteria-linux-amd64 907ba8c9693edb104b20582681fb7dc15639d5b64a9cbb616a7b539190a86691
+v2ray zip https://github.com/v2fly/v2ray-core/releases/download/v5.53.0/v2ray-linux-64.zip 6bbb8aee65a57d0b12599b4b7c842b3ad0daca4436e661d94015c447cb31b4fa
+xray zip https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-linux-64.zip 23cd9af937744d97776ee35ecad4972cf4b2109d1e0fe6be9930467608f7c8ae"
+  else
+    PINS="hysteria2 exe https://github.com/apernet/hysteria/releases/download/app/v2.13.0/hysteria-linux-arm64 a68a61a84452ca250ce0368202521965ca9cc9d801a404f1dc9008ac6cf677a7
+v2ray zip https://github.com/v2fly/v2ray-core/releases/download/v5.53.0/v2ray-linux-arm64-v8a.zip 2bda03a3d6b93122cb418504dc1c9ada10f99ae6be58a1fcc4a5ca1a01e12a30
+xray zip https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-linux-arm64-v8a.zip 4d30283ae614e3057f730f67cd088a42be6fdf91f8639d82cb69e48cde80413c"
+  fi
+  need python3   # unpacks the two zips (python3 -I -m zipfile): no unzip package needed
+  printf '%s\n' "$PINS" > "$TMP/pins"
+  while read -r pn pk pu ph; do
+    case " ${SKIP_PROTOCOLS:-} " in *" $pn "*) continue ;; esac
+    mkdir -p "$B/$pn"
+    if [ "$(cat "$PROTO_ROOT/$pn/.pin" 2>/dev/null)" = "$ph" ] && [ -x "$PROTO_ROOT/$pn/$pn" ]; then
+      echo "$pn: already installed at the pinned SHA-256 $ph" >&2
+      cp -R "$PROTO_ROOT/$pn/." "$B/$pn/"
+      continue
+    fi
+    pf=$TMP/$(basename "$pu")
+    step "$E_NETWORK" download-failed "sleep 60 && sudo ${KS_P}sh direct/install.sh" none curl -fsSL --retry 3 -m 300 -o "$pf" "$pu"
+    echo "$ph  $(basename "$pf")" > "$TMP/$pn.sum"
+    plat_sha256_check "$TMP/$pn.sum" "$TMP" \
+      || fail "$E_SAFETY" checksum-mismatch "$pu differs from its pinned SHA-256 $ph (the Linux app's pin); nothing installed" "sleep 60 && sudo ${KS_P}sh direct/install.sh" none
+    case $pk in
+      exe) cp "$pf" "$B/$pn/$pn" ;;
+      zip) step "$E_OTHER" install-failed "sudo ${KS_P}sh direct/install.sh" none python3 -I -m zipfile -e "$pf" "$B/$pn"
+           [ -f "$B/$pn/$pn" ] || fail "$E_OTHER" install-failed "$(basename "$pf") holds no $pn program" "sudo ${KS_P}sh direct/install.sh" none ;;
+    esac
+    chmod 755 "$B/$pn/$pn"
+    echo "$ph" > "$B/$pn/.pin"
+  done < "$TMP/pins"
+fi
+for tool in sentinel-dvpnd sentinel-dvpn; do
+  [ -f "$B/bin/$tool" ] || fail "$E_OTHER" install-failed "the bundle has no bin/$tool" "sudo ${KS_P}sh direct/install.sh" none
+done
+
+# ─── 3. protocol programs ───
+step "$E_OTHER" install-failed "sudo ${KS_P}sh direct/install.sh" none plat_pkgs "$B"
+
+# ─── 4. the daemon and the CLI ───
+for tool in sentinel-dvpnd sentinel-dvpn; do
+  step "$E_OTHER" install-failed "sudo ${KS_P}sh direct/install.sh" none plat_install_bin "$B/bin/$tool" "$tool"
+done
+step "$E_OTHER" install-failed "sudo ${KS_P}sh direct/install.sh" none plat_link_cli
+rm -rf "$TMP"; EXIT_EXTRA=""
+need jq
+step "$E_OTHER" install-failed "sudo ${KS_P}BUILD=1 sh direct/install.sh" none sentinel-dvpn version
+
+# ─── 5. owner address ───
 OWNER=${OWNER:-}
 if [ -z "$OWNER" ] && [ -n "$CALLER" ]; then
   OWNER=$(sudo -u "$CALLER" sentinel-dvpn key show owner 2>/dev/null | jq -r '.public_key // empty') || OWNER=   # never "null"
+  [ -z "$OWNER" ] || instance_owner_check "$OWNER"
   if [ -z "$OWNER" ]; then
     # first run: create the owner (wallet) key for the calling user, a plain file under ~/.sentinel-dvpn/keys
     OWNER=$(run sudo -u "$CALLER" sentinel-dvpn key new owner --unencrypted | jq -r ".public_key // empty") || OWNER=""   # empty -> no-wallet below
@@ -2241,44 +2484,58 @@ if [ -z "$OWNER" ] && [ -n "$CALLER" ]; then
     echo "  cp ~/.sentinel-dvpn/keys/owner.json /some/safe/place/owner.json && chmod 600 /some/safe/place/owner.json" >&2
   fi
 fi
-[ -n "$OWNER" ] || fail "$E_OPERATOR" no-wallet "no owner key: run 'sudo sh direct/install.sh' from your normal user (not a root shell), or pass OWNER=<address>" "sudo sh direct/install.sh"
+[ -n "$OWNER" ] || fail "$E_OPERATOR" no-wallet "no owner key: run 'sudo sh direct/install.sh' from your normal user (not a root shell), or pass OWNER=<address>" "sudo ${KS_P}sh direct/install.sh"
 
-# ─── 4. daemon instance ───
-CFG=/var/lib/sentinel-dvpn/$INSTANCE/config.toml
+# ─── 6. daemon instance ───
+NEW_INSTANCE=0
 if [ ! -f "$CFG" ]; then
-  step "$E_OTHER" install-failed "sudo sentinel-dvpnd init --instance $INSTANCE --owner $OWNER --plain-key && sudo sh direct/install.sh" none sentinel-dvpnd init --instance "$INSTANCE" --owner "$OWNER" --plain-key
+  NEW_INSTANCE=1
+  step "$E_OTHER" install-failed "sudo sentinel-dvpnd init --instance $INSTANCE --owner $OWNER --plain-key && sudo KILL_SWITCH=${KILL_SWITCH:-off} sh direct/install.sh" none sentinel-dvpnd init --instance "$INSTANCE" --owner "$OWNER" --plain-key
 else
   echo "instance $INSTANCE already exists ($CFG); keeping it" >&2
 fi
 
-# ─── 5. kill switch ───
-if [ "${KILL_SWITCH:-off}" = on ]; then
-  step "$E_OTHER" install-failed "sudo sh direct/install.sh" none sed -i "s/^kill_switch = .*/kill_switch = 'on'/" "$CFG"
+# ─── 7. kill switch ───
+KS=${KILL_SWITCH:-}; [ -n "$KS" ] || [ "$NEW_INSTANCE" = 0 ] || KS=off
+if [ -n "$KS" ]; then
+  step "$E_OTHER" install-failed "sudo KILL_SWITCH=$KS sh direct/install.sh" none plat_sed_i "s/^kill_switch = .*/kill_switch = '$KS'/" "$CFG"
 else
-  step "$E_OTHER" install-failed "sudo sh direct/install.sh" none sed -i "s/^kill_switch = .*/kill_switch = 'off'/" "$CFG"
+  echo "kill switch: kept as it was (KILL_SWITCH=on or KILL_SWITCH=off changes it)" >&2
 fi
 grep '^kill_switch' "$CFG" >&2
 
-# ─── 6. service ───
+# ─── 8. service (registered every run: a rerun brings its PATH up to date) ───
 if [ "${FOREGROUND:-0}" != 1 ]; then
-  if [ ! -f "/etc/systemd/system/sentinel-dvpnd@.service" ] && ! systemctl cat "sentinel-dvpnd@$INSTANCE" >/dev/null 2>&1; then
-    step "$E_OTHER" install-failed "sudo sentinel-dvpnd doctor --instance $INSTANCE" none sentinel-dvpnd service install --instance "$INSTANCE"
-  fi
+  step "$E_OTHER" install-failed "$(plat_doctor_cmd)" none plat_svc_install
   # Not started here: the daemon refuses to start until the grant exists ("preflight failed: grant").
-  # connect.sh opens the grant, then starts it. Restart only if it already runs (config change).
-  if systemctl is-active --quiet "sentinel-dvpnd@$INSTANCE.service"; then
-    step "$E_OTHER" daemon-unavailable "sudo journalctl -u sentinel-dvpnd@$INSTANCE -n 20" none sentinel-dvpnd service restart --instance "$INSTANCE"
+  # connect.sh opens the grant, then starts it. Restart only if it already runs (config or PATH change).
+  if plat_svc_active; then
+    step "$E_OTHER" daemon-unavailable "$(plat_svc_log_cmd 20)" none plat_svc_restart
   else
-    run systemctl stop "sentinel-dvpnd@$INSTANCE.socket" "sentinel-dvpnd@$INSTANCE.service" 2>/dev/null || true
-    run systemctl reset-failed "sentinel-dvpnd@$INSTANCE.service" 2>/dev/null || true
+    plat_svc_stop >/dev/null 2>&1 || echo "service sentinel-dvpnd@$INSTANCE was not running" >&2
+    plat_svc_reset >/dev/null 2>&1 || echo "service sentinel-dvpnd@$INSTANCE: nothing to reset" >&2
   fi
 fi
 
-# ─── 7. socket access ───
-[ -z "$CALLER" ] || step "$E_OTHER" install-failed "sudo usermod -aG sentinel-dvpn $CALLER" none usermod -aG sentinel-dvpn "$CALLER"
+# ─── 9. socket access ───
+[ -z "$CALLER" ] || step "$E_OTHER" install-failed "$(plat_group_add_cmd "$CALLER")" none plat_group_add "$CALLER"
+
+# ─── 10. the daemon's own check: does it find every protocol's programs? ───
+WANT=""
+for p in $PROTOCOLS; do case " ${SKIP_PROTOCOLS:-} " in *" $p "*) ;; *) WANT="$WANT $p" ;; esac; done
+PRC=0; GAPS=$(doctor_gaps $WANT) || PRC=$?
+if [ "$PRC" = 2 ]; then
+  echo "warning: the daemon's doctor gave no rows; protocol programs were not checked by the daemon (connect.sh checks again)" >&2
+elif [ -n "$GAPS" ]; then
+  fail "$E_USAGE" protocol-missing "installed, but the daemon cannot run: $(printf '%s' "$GAPS" | tr '\n' ';'). Leave a protocol out with SKIP_PROTOCOLS=\"<names>\"" \
+    "sudo ${KS_P}sh direct/install.sh" none
+else
+  echo "protocols: the daemon finds the programs of:$WANT" >&2
+fi
 
 DEVICE=$(device_address)
 if [ "${FOREGROUND:-0}" = 1 ]; then NOTE="after connect.sh opened the grant, run in another shell: sudo sentinel-dvpnd run --instance $INSTANCE"; else NOTE="the daemon starts in connect.sh, once the grant exists. No new login needed: the scripts use sudo for the daemon socket until a NEW ssh session, or newgrp sentinel-dvpn, gives you the group"; fi
+NOTE="protocols ready:$WANT. kill switch: $(sed -nE "s/^kill_switch *= *['\"]([a-z]+)['\"].*/\1/p" "$CFG"). $NOTE"
 summary true install "sh direct/fund-request.sh" "\"note\":\"$(jstr "$NOTE")\",\"owner\":\"$OWNER\",\"device\":\"$DEVICE\",\"instance\":\"$INSTANCE\""
 
 # file: GLOSSARY.md
@@ -2427,7 +2684,7 @@ with `sentinel-dvpn`, not `devnet-dvpn`. A field written `Account.field` is the 
 - **moneyNote** — the sentence beside `money` on every `direct/*.sh` failure line: what moved and how to see or undo it. Shows: the last line of a script.
 - **script answers** (`funded`, `signature`, `closeAfter`, `channels`, `alreadyConnected`, `then`, `alternatives`, `note`) — fields on a script's last JSON line: `channels` (refund: each closing channel and when it is due), `alreadyConnected` (connect: a session was already up, nothing signed), `then` (the command after `next`), `alternatives` (other single commands), `note` (prose that is not a command); `funded` (fund-request: both wallets hold enough), `signature` (fund-device: the transfer), `closeAfter` (refund: when to run it again, Unix seconds). Shows: the step table in DIRECT.md.
 - **selftest hold** (`hold`) — the seconds `selftest.sh` keeps the session up while it checks the exit IP; a drop inside it is `session-dropped`. Changes: `HOLD=<s> sh direct/selftest.sh`.
-- **direct-v1** (`direct-build`) — the release of prebuilt `sentinel-dvpn` / `sentinel-dvpnd` binaries the scripts install, checked against `direct/SHA256SUMS`; `direct-build` is the workflow that rebuilds them for the attestation. Shows: `sudo sh direct/install.sh`.
+- **direct-v2** — the release the one-line install uses: the scripts and one bundle per system, checked against its `SHA256SUMS`. **direct-v1** (`direct-build`) is the older Linux-only release, built from Sentinel's public source (`direct/SHA256SUMS`); `direct-build` is the workflow that rebuilds it for the attestation. Shows: `sudo sh direct/install.sh`.
 - **sentinel-dvpn subcommands** (`init`, `doctor`, `approve`, `open-grant`, `update-grant`, `fund-channels`, `start-close-channel`) — Sentinel's own CLI and daemon commands the scripts run (`sentinel-dvpnd init` / `doctor`; `sentinel-dvpn wallet approve-delegate`, `grant open-grant` / `update-grant`, `channel fund-channels` / `start-close-channel`). Shows: `sentinel-dvpn --help`.
 - **program, proto and RPC names** (`signer`, `vault`, `balance`, `decimals`, `mode`, `permissions`, `target`, `granter`, `opener`, `redeemed`, `constants`, `errors`, `meaning`, `msg`, `Custom`, `Credential`, `oneof`, `nil`, `client`, `client.owner`, `network`, `finish`, `dvpn`, `idl.address`, `channel.escrow`, `channel.redeemed`, `sendTransaction`, `getMinimumBalanceForRentExemption`, `api.devnet.solana.com`) — names quoted from the program's IDL (`sentinel-programs/idl/dvpn.json`), the daemon's `daemon.proto`, Go, the example programs and the Solana RPC, as BUILD-YOUR-OWN-CLIENT.md uses them; they mean what those sources say. `snake_case` and `CamelCase` program names (`open_channel`, `GraceNotElapsed`) are read the same way without a line here.
 
@@ -2772,13 +3029,12 @@ In order. `agent status --json` names the one you are in, and its `next` is the 
 
 ## By symptom
 
-
 | Symptom | Code | Cause | Command |
 |---|---|---|---|
 | `agent up` connected but `exitIp` is `null` | none | The address check did not finish within 8 s. The tunnel may be fine. | `devnet-dvpn quality ip --json`: `direct.ip` (whole-device protocols) or `viaSocks.ip` (V2Ray / Xray on Linux) must differ from your own address. |
 | `exitIp` (or `quality ip`) shows your **own** address while `connected` is true | [`server-stopped`](CODES.md#code-server-stopped) | The node stopped serving; for a few seconds `agent status` can still say `connected`. Then it answers `"code":"server-stopped"`. The deposit is safe. | `devnet-dvpn agent up --yes` (another node; the dead one is skipped 10 min), or `devnet-dvpn agent down --yes` (closes the deposit). With `"blocked": true` as well: `devnet-dvpn daemon restore-network` first (`next`), then one of those two (`alsoNext`). |
 | `quality ip` shows **no** address after `agent down`, or `agent status` says `"blocked": true` | none | The kill switch still holds the block (the session had dropped before you disconnected). | `devnet-dvpn daemon restore-network` (now), then `devnet-dvpn daemon set --kill-switch off --yes` (so it does not come back). Or `devnet-dvpn agent up --yes` to reconnect with protection. rc7: with no session, `next` is that `agent up --yes` and `alsoNext` is `daemon restore-network`. |
-| macOS, kill switch on, the VPN service was killed: `devnet-dvpn daemon restore-network` answers `daemon-unavailable` (rc8: with no `next`; rc9: `next` is the `kickstart` line below), and there is no internet | [`daemon-unavailable`](CODES.md#code-daemon-unavailable) | `restore-network` cannot lift the block while the service is down (an rc8 bug, being fixed for rc9). | `sudo launchctl kickstart -k system/co.sentinel.sentinel-dvpnd.c0`, then `devnet-dvpn daemon restore-network`; if still blocked, `sudo pfctl -a sentinel-dvpn-c0 -F all` (this app's rules only; never without `-a`, never `pfctl -d`). |
+| macOS, kill switch on, the VPN service was killed: `devnet-dvpn daemon restore-network` answers `daemon-unavailable` (rc8: with no `next`; rc9: `next` is the `kickstart` line below), and there is no internet | [`daemon-unavailable`](CODES.md#code-daemon-unavailable) | `restore-network` cannot lift the block while the service is down (an rc8 bug; from rc9 `next` names the line that starts it). | `sudo launchctl kickstart -k system/co.sentinel.sentinel-dvpnd.c0`, then `devnet-dvpn daemon restore-network`; if still blocked, `sudo pfctl -a sentinel-dvpn-c0 -F all` (this app's rules only; never without `-a`, never `pfctl -d`). |
 | Windows, kill switch on: no internet after the VPN service stopped | [`daemon-unavailable`](CODES.md#code-daemon-unavailable) | Windows keeps blocking traffic while the service is stopped. That is the kill switch working: nothing leaks. | In an administrator PowerShell: `Start-Service 'sentinel-dvpnd$c0'`, then `devnet-dvpn daemon restore-network` (or press Restore network in the app). Since rc.9, `daemon restore-network` names exactly this line when the service does not answer (`daemon-unavailable`). If the service will not start, restart Windows: the service starts at boot, and Restore network then lifts the block. |
 | Kill switch `on`, but `agent status` says `"killSwitchHolding": false` (rc.9) | none | The service ended the session itself, so the block was released and traffic goes out directly (every OS; holding the block after that needs a fix in the upstream VPN service). | `devnet-dvpn agent up --yes` (protected again), or `devnet-dvpn agent down --yes`. |
 | Locked out of a remote server after turning the kill switch on: SSH times out, also after a reboot | none | If the VPN connection is lost, the kill switch blocks every new connection to this computer, SSH included. It keeps blocking after a reboot until `devnet-dvpn daemon restore-network` is run locally or from the provider's console. Nothing was paid. | From the provider's console (or locally): `devnet-dvpn daemon restore-network`, then `devnet-dvpn daemon set --kill-switch off --yes`. Next time keep it off on a remote server: from an SSH or Remote Desktop session, turning it on is refused ([`kill-switch-remote`](CODES.md#code-kill-switch-remote)). In the current v0.3.0-rc9 files (the hashes in `docs/PROVENANCE.md`) the check also reads the login session and the parent processes, so it is refused under sudo and in a root shell opened with sudo -i or su - too. Earlier downloads of v0.3.0-rc9 did not check this: there, keep the kill switch off yourself. |
@@ -2807,7 +3063,7 @@ In order. `agent status --json` names the one you are in, and its `next` is the 
 | The key file is gone, exit `4` | [`keyfile-missing`](CODES.md#code-keyfile-missing) | The file `DVPN_KEYFILE` / `--keyfile` names is gone. The funds stay with that key. | Restore the file from your backup and run the command again. Never `wallet create`: a new wallet holds none of the funds. |
 | "No wallet" but you had one | [`no-wallet`](CODES.md#code-no-wallet) | `DVPN_KEYFILE` is not set in this shell (it lives only in the shell that set it). | `export DVPN_KEYFILE=<full path>` (PowerShell: `$env:DVPN_KEYFILE = '<full path>'`), or `devnet-dvpn wallet import <file>`. Never `wallet create`. |
 | This computer is set up for another wallet (`agent status` and `daemon install` answer `wallet-switch-needed`; `daemon doctor` names it) | [`wallet-switch-needed`](CODES.md#code-wallet-switch-needed) | The service here belongs to the other wallet. Restarting it, `daemon install` and `daemon doctor` do not help. Nothing was paid. | `devnet-dvpn device switch --yes` (sets this computer up for the loaded wallet; the other wallet's deposits stay refundable with its own key), then `devnet-dvpn agent up --yes`. Or load that wallet's key file. |
-| After `device switch --yes`, `agent status` says `next` = `devnet-dvpn agent down --yes` | none | Deposits from earlier sessions are still open. Closing them is not needed to connect. | `devnet-dvpn agent up --yes` connects. Close the earlier deposits with `devnet-dvpn agent down --yes` when you are done. A later release changes this `next`. |
+| After `device switch --yes`, `agent status` says `next` = `devnet-dvpn agent down --yes` | none | Deposits from earlier sessions are still open. Closing them is not needed to connect. | `devnet-dvpn agent up --yes` connects. Close the earlier deposits with `devnet-dvpn agent down --yes` when you are done. |
 | The clock is off | [`clock-skew`](CODES.md#code-clock-skew) | This computer's clock is off (the error says by how much). Nothing was paid. | Run the time-sync line in `next` (Windows: `Start-Service w32time; w32tm /resync /force` in an elevated PowerShell), then `devnet-dvpn agent up --yes`. macOS: if `sntp` says `Exchange failed: Timeout`, this network blocks time sync (NTP, UDP 123): set the date and time by hand (System Settings > General > Date & Time, automatic off), then `devnet-dvpn daemon doctor --json` again. |
 | The node refused after the deposit opened | [`node-refused`](CODES.md#code-node-refused) | It is skipped next time. | `devnet-dvpn agent down --yes` (closes that deposit), not `agent up`. |
 | `agent up` failed with no known cause (rc6, rc7) | [`unknown`](CODES.md#code-unknown) | The connect failed with no known cause. It is not known whether a deposit was opened (money `unclear`). | `devnet-dvpn agent status --json` first (it lists any deposit), then `devnet-dvpn logs --lines 80`, then `devnet-dvpn agent up --yes` once more. |
@@ -2826,6 +3082,7 @@ In order. `agent status --json` names the one you are in, and its `next` is the 
 # Security model
 
 What holds your money, what can spend it, what a node sees, and what we run. For `devnet-dvpn` v0.3.0.
+The standalone tools have their own short version: [`DIRECT.md`](DIRECT.md#two-keys-and-who-pays-what), "Two keys, and who pays what".
 Devnet only: SOL and tDVPN here have no value. Terms: [`GLOSSARY.md`](../GLOSSARY.md).
 
 ## What we host: nothing
@@ -2844,7 +3101,7 @@ This repository holds documents, the installers and an MCP server that runs on y
 | **Device key** | This computer, made by `daemon init`; used by the VPN service. | Only what the wallet granted it in `device setup`: open, fund, start closing and close deposits with nodes, and open plan subscriptions. It spends tDVPN from your wallet only up to the **spending limit**. It pays its own fees from the **device SOL** (about 0.05 SOL). |
 
 - **Spending limit:** a cap, not a charge. A new install may spend up to 150 tDVPN (an existing limit is kept). `agent up` never raises it by
-  itself: with a deposit above it, it refuses (`spending-limit`, nothing paid) until you add `--raise-limit`. Without
+  itself: with a deposit above it, it refuses (`spending-limit`, nothing paid) until you raise it: `next` sets it to exactly this deposit, `--raise-limit` to the Settings limit. Without
   `--max-price` it also refuses a deposit above the default cap (`price-cap`): the larger of the limit / 10 and the
   p75 price of the matching online nodes times `--units`, never above the limit; `defaults` in the `agent up` answer
   says which (`source` `market` or `fixed`). (rc5 raised the limit by itself and said so:
@@ -3065,7 +3322,7 @@ not run on Android and it is not covered here.
 
 # For the person whose agent is asking for help
 
-Your AI agent wants a private internet connection. It uses Sentinel dVPN: instead of signing up
+Your AI agent wants a private internet connection (by itself, or through the Devnet dVPN app). It uses Sentinel dVPN: instead of signing up
 with a VPN company, it pays a VPN server (a "node") directly, from a small wallet of its own, on
 Solana **devnet**. Devnet is the test network: its tokens are free and have no value.
 
@@ -3132,6 +3389,9 @@ If the agent says it is stuck at this step, it is waiting for you: either answer
 the machine, or give its account the rights above. In a sandbox where nobody can become
 administrator, the VPN service cannot be installed, and the agent will tell you so.
 
+**No app on the machine?** The agent may use the standalone tools instead ([`DIRECT.md`](DIRECT.md)). It then asks you for the
+same two things, and may name two addresses to fund. On Windows every one of its steps needs administrator rights.
+
 On Windows the agent may also say the account can use the service only after its next sign-in.
 That is normal once, after the first install.
 
@@ -3148,6 +3408,9 @@ git.** Nobody (no faucet, no support person, no agent) ever needs it from you. Y
 the address, which is safe to share.
 
 ## 5. Stopping the VPN and getting the deposit back
+
+These are the app's commands. Without the app: `sh direct/disconnect.sh`, then `sh direct/refund.sh --yes` twice, two hours
+apart.
 
 The agent normally does this itself. To do it yourself, open a terminal on the agent's machine
 with the same key file set (`DVPN_KEYFILE`) and run:
@@ -3176,7 +3439,7 @@ already dropped. `devnet-dvpn daemon restore-network` lifts the block for now; i
 - **Android:** the app works on a phone, but an agent cannot drive the released Android app from
   outside it.
 - **Windows on ARM:** no build of the release the agent needs (v0.3.0) yet.
-- **Apple silicon Macs:** the build exists but has not been tested; Intel Macs are tested.
+- **Intel Macs:** the app's newest build for them is v0.3.0-rc4. The current release is for Apple silicon only.
 - **Machines where nobody can be administrator** (most sandboxes): the VPN service cannot be
   installed.
 
@@ -3188,7 +3451,8 @@ What has been tested on each system, step by step: [`PROOF.md`](PROOF.md).
 
 A stdio MCP server with no dependencies, in one file: [`server.js`](server.js). It runs the
 **installed** `devnet-dvpn` CLI (from the Devnet dVPN package for your OS) and returns the CLI's
-JSON and exit code unchanged. Solana devnet only: the tokens have no value.
+JSON and exit code unchanged. Solana devnet only: the tokens have no value. **No app installed?** It runs the standalone
+scripts instead: see ["Without the app"](#without-the-app-the-standalone-scripts-direct-backend).
 
 **Quick path (Linux; macOS / Windows install: [`AGENTS.md`](../AGENTS.md)).** Fund the address between steps 2 and 3.
 ```sh
@@ -3201,9 +3465,9 @@ Add to the client: `{"mcpServers":{"agentic-privacy":{"command":"node","args":["
 First three calls: `vpn_agent_status` → `vpn_up {"protocol":"wireguard","basis":"per_gb","max_price":"0.01","yes":true}` → `vpn_down {"yes":true}`.
 
 **Status:**
-- **Unit tests** (`node --test mcp/server.test.js`), 2026-11-21, Linux, Node 22: 37 pass, 0 fail with the app
-  source (`DVPN_SRC=<devnet-dvpn checkout> DVPN_REQUIRE_SRC=1`). Without it: 36 pass and 1 skip (the copy
-  check, section 4).
+- **Unit tests** (`node --test mcp/server.test.js`), 2026-12-13, Linux, Node 22: 51 pass, 0 fail, 1 skip. The skipped
+  one compares the tool table with the app's source (section 4) and needs `DVPN_SRC=<devnet-dvpn checkout>`.
+- **Standalone scripts:** paid sessions on Linux and Windows, 2026-12-12 (["Without the app"](#without-the-app-the-standalone-scripts-direct-backend)).
 - **Last live check:** 2026-11-15, against the installed v0.3.0-rc2 (`node mcp/live-check.mjs`: a
   real server, the real CLI and real devnet; it spends nothing). These passed: `initialize`,
   `tools/list` (9 tools), `vpn_status`, `vpn_wallet` and `vpn_nodes`.
@@ -3473,6 +3737,82 @@ step. From a client that is not elevated, that is a UAC prompt on the screen, an
 for it until the time limit. With no desktop (a client run as a service, or over SSH as a
 non-administrator) it fails with `code: "daemon-relogin"`: run `devnet-dvpn daemon install --yes`
 once from an elevated shell, then retry.
+
+### Without the app: the standalone scripts (direct backend)
+
+When no `devnet-dvpn` is installed, the same nine tools run this repository's standalone scripts instead:
+`direct/*.sh` on Linux and macOS, started with `sh` (`docs/DIRECT.md`), and `direct\*.ps1` on Windows,
+started with Windows PowerShell (`docs/STANDALONE-WINDOWS.md`). One script per tool, from the repository
+root, with no command line built for a shell. Inputs travel as the scripts' own env vars, never as
+arguments. The script's last JSON line and its exit code come back unchanged, as `result` and
+`exitCode`. `structuredContent.backend` is `"direct"`, and `command` holds the script lines.
+
+**Status: unit-tested; one paid session through it, on Windows.** 2026-12-12, GitHub Actions run 48982702204 unless named:
+
+- `node --test mcp/server.test.js` on Linux: 51 pass, 0 fail, 1 skipped (it needs the app's source).
+- The real server over stdio on Windows (windows-2022, administrator): previews and refusals only, nothing
+  paid. `vpn_up`'s preview, `vpn_nodes`, and the operator's `MAX_PRICE` and `ESCROW` worked, 7 of 7 checks.
+- A paid session on Windows (windows-2022, administrator; run 48991658998, scripts b55237f): `vpn_up`, `vpn_agent_status`
+  and `vpn_down` over stdio, WireGuard, exit IP = node IP. `vpn_down` started the refund; `close-all.ps1` finished it.
+
+- A paid session on Linux (Ubuntu 24.04, 2026-12-12): `vpn_up`, `vpn_status` and `vpn_down`, exit IP = node IP. The refund
+  half of `vpn_down` met a busy public RPC (`rpc-busy`), and `refund.sh --yes` finished it. Table:
+  [`docs/PROOF.md`](../docs/PROOF.md), "Standalone path".
+
+Not run: a paid MCP session on macOS.
+
+Which backend answers, checked in this order on every call:
+
+1. `AGENTIC_PRIVACY_BACKEND=cli` or `=direct` in the server's env: that one, always.
+2. A `devnet-dvpn` the server can find (section 2's rules: `DEVNET_DVPN_BIN`, `PATH`, the app's install
+   folder): the app's CLI. A broken one still wins, so you see its error instead of a quiet switch.
+3. `direct/connect.sh` next to this server (`mcp/../direct/`), or on Windows `direct\connect.ps1`: the scripts.
+4. Otherwise: the "CLI not found" failure of section 2.
+
+On Windows, start the MCP client as administrator: the scripts need it, and the server runs them with its
+own rights. Without it, `vpn_up` fails with `needs-root` and nothing is paid.
+
+**The operator's limits.** Set these in the server's own environment (the `env` block of the client's
+configuration). A tool can stay below them, never go above, and a call that asks for more is refused
+before anything runs.
+
+| Variable | What it limits | When a tool asks for more |
+|---|---|---|
+| `MAX_PRICE` | the price in tDVPN per GB; also the default | `max_price` above it is refused |
+| `UNITS` | the GB one deposit buys; also the default | `units` above it is refused |
+| `ESCROW` | the exact size of each deposit, in base units (1 tDVPN = 1000000) | no tool input changes it |
+
+`MAX_PRICE` alone does not cap the deposit, because a deposit is price x `units`: set `ESCROW` or `UNITS`
+too. A value the server cannot read stops `vpn_up` and `vpn_connect`; `vpn_down` and `vpn_settle` still
+work, so a refund is never blocked. These limits apply to the standalone scripts only: with the app
+installed, the spending limit is the app's own.
+
+**Consent is the same rule as with the app.** A tool that spends or signs (`vpn_up`, `vpn_connect`,
+`vpn_down`, `vpn_settle`) passes `--yes` to the script only when the call has `"yes": true`. Without
+it the script prints its preview (every payee and amount) and exits 2 with nothing signed, and the server
+returns that preview. The scripts apply the same rule themselves, so the server cannot skip it.
+
+| Tool | Runs |
+|---|---|
+| `vpn_status` | `sh direct/status.sh` |
+| `vpn_wallet` | `sh direct/fund-request.sh` |
+| `vpn_nodes` | `sentinel-dvpn node search --service <p> --live`, for `protocol` or for each of the 6; the answer is `{ok, step:"nodes", count, nodes:[{protocol, address, value}], next}` |
+| `vpn_connect` | `NODE=<node> [UNITS=n] sh direct/connect.sh [--yes]` |
+| `vpn_up` | `[PROTOCOL=p] [NODE=n] [UNITS=n] [MAX_PRICE=x] sh direct/connect.sh [--yes]` (`protocol: "any"` = the script's default, wireguard) |
+| `vpn_disconnect` | `sh direct/disconnect.sh` |
+| `vpn_settle` | `sh direct/refund.sh [--yes]` |
+| `vpn_down` | `yes: true`: `sh direct/disconnect.sh`, then `sh direct/refund.sh --yes`, and only if the disconnect worked. Without `yes`: only the `refund.sh` preview. A preview never ends the session |
+| `vpn_agent_status` | `sh direct/status.sh`. When nothing is connected, or the daemon is not running yet (it starts at the first connect), `sh direct/fund-request.sh` answers instead: balances and the next step |
+
+On Windows the same plans run the `.ps1` script of the same name, as
+`powershell -NoProfile -ExecutionPolicy Bypass -File direct\<script>.ps1 [--yes]`.
+
+The scripts pay per GB only, have no country filter and no plans, and never raise the spending
+limit by themselves. So `country`, `plan`, `basis: "per_hour"`, `raise_limit` and
+`vpn_settle {channel}` are refused before anything runs, and the refusal says why. `max_price`
+needs no `basis` here, because it is always per GB. A failure lifts the scripts' `moneyNote` with
+the other fields. First-time setup is `sudo sh direct/install.sh`, then `sh direct/fund-request.sh`
+(`docs/DIRECT.md`), or on Windows `install.ps1` and `fund-request.ps1`; the server does not run the installer.
 
 ## 6. Not covered by this server
 
@@ -3848,19 +4188,36 @@ Terms: [`GLOSSARY.md`](GLOSSARY.md).
 
 Check which release you have: `devnet-dvpn version --json`.
 
+## Standalone tools, direct-v2
+
+Path B without the app. What is proven per system and protocol: [`docs/PROOF.md`](docs/PROOF.md), "Standalone path".
+
+- Runs on Linux x64, macOS (Apple silicon) and Windows x64 (it was Linux only), installed with one line.
+- Six protocols (it was WireGuard only): `PROTOCOL=wireguard|amneziawg|openvpn|v2ray|xray|hysteria2`.
+- The MCP server is in the download and uses these scripts when the app is not installed, on Windows too.
+  `MAX_PRICE`, `ESCROW` and `UNITS` in its environment are limits an agent cannot pass.
+- The bundle's `sentinel-dvpnd` is the patched build from the v0.3.0 app, not the public upstream build of direct-v1.
+- `fund-request`'s minimum is the deposit `connect` will ask for, with the same settings.
+- A lost reply to a transfer is looked up on the chain instead of being reported as "nothing was paid".
+- `refund --revoke` closes every grant of the owner, also those of an old or lost device key.
+- A deposit opened by another device key is no longer reused (the service refuses it).
+- `connect` and `status` no longer take a changed public IP as proof: they answer `tunnel-failed` unless the exit IP is the
+  node's, was read through the session's proxy, or traffic really leaves by the tunnel. `systemWide` says whether all traffic does.
+- `fund-request` offers a small first deposit when the owner key holds less than a full one, also on a new install.
+- Previews read the account rent from the network instead of quoting the amounts of 2026-11-20.
+- The release carries the third-party licenses (`direct/licenses/`) and the source of the GPL programs (`gpl-sources.tar.gz`).
+
 ## v0.3.0
 
 The v0.3.0-rc9 files, promoted unchanged: the same SHA256SUMS on all three OSes, so `devnet-dvpn version --json` still says `0.3.0-rc.9`. Nothing changed for an agent; pin `v0.3.0` (`DVPN_VERSION=v0.3.0`). The app source is public on all three OSes, each at its release commit ([`docs/PROVENANCE.md`](docs/PROVENANCE.md), Path A).
 
 ## v0.3.0-rc9
 
-Draft: each line ships only if its change is in the rc9 build (drop the line otherwise).
-
 On Windows, Linux and macOS (Apple silicon only: Intel Macs stay on v0.3.0-rc4, [docs/OLDER-RELEASES.md](docs/OLDER-RELEASES.md), "Intel Mac").
 
 ### Breaking
-- Spending limit, least privilege: `--raise-limit` and a first `device setup` raise only as far as needed, and
-  `defaults.spendingLimit` is the live grant (`configuredDefault` = Settings). `device setup` with no `--allowance` is
+- Spending limit, least privilege: on `spending-limit`, `next` now sets the limit to exactly this deposit. `--raise-limit`
+  (in `alsoNext`) raises it to the Settings limit, `--raise-limit-to N` to N. `defaults.spendingLimit` is the live grant (`configuredDefault` = Settings). `device setup` with no `--allowance` is
   never refused: the smaller of Settings and the wallet, with a warning.
 
 ### Added
@@ -3869,7 +4226,6 @@ On Windows, Linux and macOS (Apple silicon only: Intel Macs stay on v0.3.0-rc4, 
 - `keyfile-mode` on Windows: the key file's ACL is checked; `keyfile-lock-failed` when a new key file cannot be locked.
 - `clock-skew` on Windows (`w32time` resync) and in `agent status` (`clockSkewSec`).
 - `killSwitchHolding` in `agent status`: says when the kill switch is on but no longer blocking.
-- The RPC: a dead RPC gets a way out (another RPC) instead of exit 1.
 
 ### Fixed
 - A fresh data dir adopts the installed service's device key (no staging key in `wallet show`).
@@ -4022,7 +4378,7 @@ single commands: [`docs/OLDER-RELEASES.md`](docs/OLDER-RELEASES.md), "Step by st
 # Provenance: where every file an agent runs comes from
 
 Every program and script this repository asks an agent to run, with how to check it. You always have a
-choice: **download and verify** the published file, or (Path B only) **build it from source** and get
+choice: **download and verify** the published file, or (Sentinel's two public tools only) **build it from source** and get
 the same bytes. Terms: [`GLOSSARY.md`](../GLOSSARY.md).
 
 How to verify a download: fetch the release's `SHA256SUMS` from the same release page, then
@@ -4058,7 +4414,24 @@ public source: `node tools/check-glossary.mjs --src <a clone of sentinel-solana-
 | `Devnet-dVPN-0.3.0-rc.4-x64.dmg` (macOS Intel: the newest Intel build) | `5441414959e639b7be6931334a3540031f3f88be03215de3967f4f709901c977` | [v0.3.0-rc4](https://github.com/Sentinel-Bluebuilder/sentinel-solana-dvpn-macos/releases/tag/v0.3.0-rc4) | not published for this build | not published for this build | Electron (not published for this build) | no | 2026-11-16: release smoke test by the app team; the agent path is not run on it ([`PROOF.md`](PROOF.md)) |
 | `Devnet-dVPN-0.3.0-rc.4-x64-mac.zip` | `5e73736763bdf5ae2fec72d033e9ec0c4699ad6bf5d9225f06a341ad5247bb0d` | [v0.3.0-rc4](https://github.com/Sentinel-Bluebuilder/sentinel-solana-dvpn-macos/releases/tag/v0.3.0-rc4) | not published for this build | not published for this build | Electron (not published for this build) | no | as above |
 
-## Path B: Sentinel's own tools (download or build)
+## Path B, release `direct-v2`: the standalone bundles (download)
+
+The one-line install takes one bundle per system and checks every file. What is inside:
+
+| File | SHA-256 | Where it comes from |
+|---|---|---|
+| `sentinel-dvpnd`, Linux x64 | `36d8c6d7976a3d55225b84140c188553544848fc100cf36f39e8c7446dc67852` | the same file as in the v0.3.0 app's Linux package: our patched build; the patch source is not published |
+| `sentinel-dvpnd.exe`, Windows x64 | `49560b200c5ac1d0d39f06eb56d2507216d242ac8a8662f3016654357c7d5197` | the same, from the v0.3.0 Windows installer |
+| `sentinel-dvpnd`, macOS arm64 | `a56f8a95a7e06e782fad4b8aa85dca4186442cb0c8d16035434ca7668d9c0843` | the same, from the v0.3.0 macOS app |
+| `pipe-bridge.exe`, Windows x64 | `f9b75e5849764edbc7ee32c64d26d9eb4f84c86d05c69ab7744d663b3d05c517` | the same, from the v0.3.0 Windows installer |
+| `sentinel-dvpn`, Linux x64 | `7131e22a37a945063b8e6758ef4702f081cbfd0b580cbef55ddc9d086dbc7095` | Sentinel's public source at `26de5240`; a build from source gives the same hash |
+| `sentinel-dvpn.exe`, Windows x64 | `e132cf0892e33372efbf360aeaf1dedb0ad5e5e2e21d4e4d492d88ec03e0f3e5` | as above |
+| `sentinel-dvpn`, macOS arm64 | `06fbdf29c820266a2aced9604abc10e4ece9b22f691ccf62a1883bb199f005de` | as above |
+| the protocol programs | in the bundle's `SHA256SUMS` | their public projects: versions, licenses and sources in [`direct/licenses/`](../direct/licenses/README.md) |
+
+Want only public source? Use the next section (Linux).
+
+## Path B, release `direct-v1`: Sentinel's own tools (download or build)
 
 Built from Sentinel's public source, [`sentinel-official/sentinel-solana`](https://github.com/sentinel-official/sentinel-solana),
 with the devnet ids passed at link time. The release `direct-v1` holds the same bytes as a build from source
@@ -4072,8 +4445,8 @@ with the same Go version: build it yourself and the hashes match.
 | `sentinel-dvpn-linux-arm64` | `01858093aea92693eed2cb2e82bb767349567e20edad5e28d14a3bf5a67755f7` | [direct-v1](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/tag/direct-v1) | as above | `sh direct/build.sh` (builds amd64 and arm64) | as above | yes | as above |
 
 The exact `git` and `make` lines `build.sh` runs, and the expected `sentinel-dvpn version` output, are in
-[`DIRECT.md`](DIRECT.md), "1. Get the tools". The same four lines are in this repository's
-[`direct/SHA256SUMS`](../direct/SHA256SUMS), which `direct/install.sh` checks the download against.
+[`DIRECT-REFERENCE.md`](DIRECT-REFERENCE.md), "1. Get the tools". The same four lines are in this repository's
+[`direct/SHA256SUMS`](../direct/SHA256SUMS), which the build is compared with.
 
 ## Program and mint (both paths)
 
@@ -4086,14 +4459,14 @@ Any other `programId` or `mint`: you have the wrong build. Pay nothing.
 
 ## Scripts in this repository
 
-`install.sh`, `install.ps1` and `direct/*.sh` are plain text in this repository; read them before you run
+`install.sh`, `install.ps1`, `direct/*.sh` and `direct/*.ps1` are plain text in this repository; read them before you run
 them. Their provenance is the commit you cloned or downloaded:
 
 | File | Source @ commit | Check |
 |---|---|---|
 | [`install.sh`](../install.sh) (Linux, macOS app installer) | [this repository's commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/install.sh) | `git log -1 --format=%H -- install.sh` names the commit; `sha256sum install.sh` |
 | [`install.ps1`](../install.ps1) (Windows app installer) | [commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/install.ps1) | `git log -1 --format=%H -- install.ps1`; `Get-FileHash install.ps1` |
-| [`direct/`](../direct) (`install.sh`, `build.sh`, `fund-request.sh`, `fund-device.sh`, `connect.sh`, `disconnect.sh`, `refund.sh`, `selftest.sh`, `lib.sh`) | [commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/direct) | `git log -1 --format=%H -- direct`; `sha256sum direct/*.sh` |
+| [`direct/`](../direct) (the standalone scripts, `.sh` and `.ps1`) | [commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/direct) | `git log -1 --format=%H -- direct`; `sha256sum direct/*.sh`; in the release download: its `SHA256SUMS` |
 
 Fetched with `curl … | sh` instead of `git clone`, a script comes from `main` at that moment: to pin it,
 replace `main` in the URL with a commit id from the commit list above.
@@ -4105,8 +4478,7 @@ replace `main` in the URL with a commit id from the commit list above.
 The same steps as `install.sh` / `install.ps1`, one release, for `devnet-dvpn` v0.3.0 (macOS: Apple silicon; Intel Macs: [`OLDER-RELEASES.md`](OLDER-RELEASES.md)).
 Moved here from [`AGENTS.md`](../AGENTS.md), section 1. Where each file comes from: [`PROVENANCE.md`](PROVENANCE.md).
 
-
-The same steps, one release. File names carry the version with a dot, the tag without (tag
+File names carry the version with a dot, the tag without (tag
 `v0.3.0` holds `…0.3.0-rc.9…` (v0.3.0 promotes the rc.9 files unchanged)), so take the name from `SHA256SUMS`.
 
 Linux, Debian / Ubuntu x64 (rpm: `\.x86_64\.rpm$` and `sudo dnf install -y`; the release also has an x86_64
@@ -4344,7 +4716,7 @@ The `agent` commands exist, with these differences from rc5:
   (E-82). Run `devnet-dvpn daemon restore-network` first.
 
 To pin an older release with the installer: `DVPN_VERSION=v0.3.0-rc4` (PowerShell:
-`$env:DVPN_VERSION = 'v0.3.0-rc4'`). By hand, replace `v0.3.0-rc7` with the tag in the
+`$env:DVPN_VERSION = 'v0.3.0-rc4'`). By hand, replace `v0.3.0` with the tag in the
 download lines of [`INSTALL-BY-HAND.md`](INSTALL-BY-HAND.md); the file names then carry `0.3.0-rc.4`.
 
 # file: docs/JSON-FIELDS.md
@@ -4413,17 +4785,60 @@ evidence. The raw logs are kept by those teams and are not published here.
 - **partly**: proven on an earlier build, or only some of it was run.
 - **not proven**: no run yet. The reason is given.
 
-"Earlier build" means a development build from October 2026 with the same command line. The public
-release named in `AGENTS.md` is **v0.3.0-rc4** (2026-11-16, app `0.3.0-rc.4`) on Windows, Linux and macOS: one
-command line, byte-identical on all three apart from the key store. "rc.3" / "rc.3.1" are the releases before it
-(2026-11-16), "rc2" is v0.3.0-rc2 (2026-11-14); most rows below ran on rc2 or rc.3. On rc.4 the release smoke tests
-(one paid WireGuard or V2Ray connect and disconnect per OS, run by the app team) passed; the agent-path rows on rc.4
-are added as they pass. "rc.1" below is 0.3.0-rc.1 (2026-11-12).
+The current app release is **v0.3.0** (2026-11-21): the v0.3.0-rc9 files unchanged, so the app says `0.3.0-rc.9`. The sections
+below say which build each row ran on: "earlier build" is a development build from October 2026 with the same command line,
+"rc.1" 2026-11-12, "rc2" 2026-11-14, "rc.3" / "rc.3.1" and "rc.4" 2026-11-16, "rc8" 2026-11-20. Most detailed rows ran on rc2 or rc.4.
+
+## Standalone path (no app), 2026-12-12: all 6 protocols proven on all 3 systems
+
+What runs: the `direct/` scripts with one bundle per OS. Each bundle holds the same patched daemon the v0.3.0 apps ship, the
+public `sentinel-dvpn` command line and the protocol programs. Paid runs on Solana devnet, on test releases of `direct-v2`. A cell is
+**proven** when the session went active, the exit IP read through the tunnel (or, for V2Ray and Xray, through the local SOCKS
+proxy) was the node's IP, and disconnect left no tunnel route behind. On Windows and macOS the saved route tables show that V2Ray
+and Xray also route the whole machine; the IP of traffic sent outside the proxy was not read in these runs.
+The check that a changed IP really comes from the tunnel, and the `systemWide` field, were added after the paid runs on Windows and
+macOS: there they are tested with stand-in sessions only (on macOS over a real tunnel interface), not on a live one. On Linux they passed a live WireGuard session on
+2026-12-13 (exit IP = node IP, `systemWide` true).
+
+| Protocol | Linux x64 (Ubuntu 24.04) | Windows x64 (Server 2022 runner) | macOS arm64 (macOS 15 runner) |
+|---|---|---|---|
+| One-line install (`get.sh` / `get.ps1`) on a fresh machine, from a test release | proven | proven | proven |
+| Install from the bundle, all 6 protocol programs found | proven | proven | proven |
+| WireGuard | proven (full: connect, status, disconnect, refund) | proven (with live status) | proven (with live status), straight after the install |
+| AmneziaWG | proven | proven | proven |
+| OpenVPN | proven | proven | proven |
+| V2Ray | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) |
+| Xray | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) |
+| Hysteria2 | proven | proven | proven |
+| MCP server (`vpn_up` / `vpn_status` / `vpn_down`) | proven; the refund half of `vpn_down` got a 429 from the public RPC, and `refund --yes` finished it | proven (the daemon hash was not recorded in that run) | not in scope (Linux cell) |
+| Fault cases (`faults`) | proven 2026-12-13 on the release scripts: 309 pass, 0 fail, on the shipped daemon, its hash unchanged after | 203 pass, 1 fail with funds (a wrong test, fixed); the final scripts without funds, 2026-12-13: 236 pass, 0 fail, 27 skipped (they need funds) | last full run 2026-12-13 on an earlier candidate: 251 pass, 3 fail, the daemon's hash unchanged after. Two fails were a real fault (a changed public IP taken as proof of a tunnel), one a wrong test. Both are fixed and passed free checks on macOS with a real tunnel interface and a stand-in session (14 of 14); the full set was not run again there |
+| Every deposit back, wallet read back at 0 | proven | proven (OpenVPN's node collected 3.04 tDVPN) | proven |
+
+**Correction, 2026-12-12.** Five Linux protocols and the MCP round were first listed as proven from runs on the wrong daemon: a
+fault test had reinstalled the `direct-v1` build from public source over the one in the bundle. They were run again the same
+day on the shipped daemon, installed with the one-line installer. The running process's SHA-256 was the bundle's
+(`36d8c6d7976a3d55225b84140c188553544848fc100cf36f39e8c7446dc67852`) before, during and after each one, and all passed. The fault cases were run again on the shipped daemon too.
+
+Not in scope for the standalone path: Linux arm64 and Intel Macs (no released patched daemon for them; the scripts answer
+`unsupported-arch`), and Android (use the app).
+
+**Two fresh AI agents, 2026-12-13:** each got only `docs/DIRECT.md`, a clean Ubuntu 24.04 machine and a funded key file. Each
+installed with the one line, connected over WireGuard (exit IP = node IP), disconnected and started the refund. The first had to
+guess one setting; the second needed nothing from outside the guide. Their other remarks are fixed in the guide and the scripts.
+Not done on Windows or macOS.
+
+## The app, v0.3.0 (2026-11-21)
+
+Run on the published files:
+- **Windows 11:** upgrade and fresh silent installs, a protected install folder, and the kill switch refused over SSH.
+- **Linux:** install from the `.deb`, setup, connect and disconnect, and the kill switch refused over SSH, also under `sudo`.
+- **macOS (Apple silicon, GitHub macOS 15 runner, run 44875227084):** 32 checks pass, 1 differs (switching wallets, a known fault).
+
+The full agent flow, refund included, was not repeated on v0.3.0: for that, see the earlier builds below.
 
 ## Agent path on v0.3.0-rc8 (2026-11-20)
 
-The current release is **v0.3.0-rc8** on Windows, Linux and macOS (Apple silicon; Intel Macs stay on v0.3.0-rc4). The sections after this one
-are the earlier record.
+On Windows, Linux and macOS (Apple silicon; Intel Macs stay on v0.3.0-rc4). The sections after this one are the earlier record.
 
 - **Published:** Windows `Devnet-dVPN-Setup-0.3.0-rc.8-x64.exe`, Linux `.deb`, `.rpm` and `.AppImage`; each hash is
   in [`docs/PROVENANCE.md`](PROVENANCE.md) and matches the release's `SHA256SUMS`. What changed for an agent:
@@ -4618,7 +5033,7 @@ The macOS runs in this table are on the **Intel (x64)** build (rc.1 to rc4). rc8
 | Deposits of this computer's device | **known gap** on rc2 | `settle list --device <this computer's device>` refuses ("leave out --device"), so that check works only after a revoke |
 | Per hour, plans, split by address and by app, whole device, kill switch on and persist (across reboots on rc2), allow LAN | proven (earlier builds; persist on rc2) | |
 
-Not proven: the **Apple silicon** build (built and signed, never run). Steps 3 to 6 on rc2 from
+Not proven on the Intel build: steps 3 to 6 on rc2 from
 this page's exact lines (proven on rc.1 and as an rc2 upgrade). After an update, opening the app
 (not the CLI) asks for the Keychain password once.
 
@@ -4661,7 +5076,7 @@ keeps the wallet and settings. That shows the commands work, not that an agent c
   0.05 SOL of fee SOL; it can't be sent back until the next build. A failure in the middle of a `device switch`
   is covered by unit tests only, not by a live run. Repeated device setups can leave a token approval larger than
   the limit you set, and lowering the limit doesn't reduce it yet.
-- The MCP server making a paid connection: its unit tests pass and a live check against real devnet nodes passed on Linux (2026-11-15, read-only tools and previews only).
+- The MCP server making a paid connection **with the app**: its unit tests pass and a live check against real devnet nodes passed on Linux (2026-11-15, read-only tools and previews only). With the standalone tools it did (see the first table).
 
 # file: docs/agent-answers.schema.json
 

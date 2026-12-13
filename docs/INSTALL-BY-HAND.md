@@ -3,8 +3,7 @@
 The same steps as `install.sh` / `install.ps1`, one release, for `devnet-dvpn` v0.3.0 (macOS: Apple silicon; Intel Macs: [`OLDER-RELEASES.md`](OLDER-RELEASES.md)).
 Moved here from [`AGENTS.md`](../AGENTS.md), section 1. Where each file comes from: [`PROVENANCE.md`](PROVENANCE.md).
 
-
-The same steps, one release. File names carry the version with a dot, the tag without (tag
+File names carry the version with a dot, the tag without (tag
 `v0.3.0` holds `…0.3.0-rc.9…` (v0.3.0 promotes the rc.9 files unchanged)), so take the name from `SHA256SUMS`.
 
 Linux, Debian / Ubuntu x64 (rpm: `\.x86_64\.rpm$` and `sudo dnf install -y`; the release also has an x86_64

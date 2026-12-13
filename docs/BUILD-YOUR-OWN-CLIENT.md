@@ -322,7 +322,8 @@ Stream channels skip the wait: `close_channel` directly (`start_close_channel` โ
 3. **How much.** The rent is the rent-exempt minimum for the account size. Measured on devnet on
    2026-11-20 (`getMinimumBalanceForRentExemption`): User 117 B = **1 244 600** lamports, Channel
    299 B = **2 169 160**, Grant 201 B = 1 671 320. The open in ยง10 moved exactly 1 244 600 + 2 169 160
-   + 5 000 fee lamports out of the wallet.
+   + 5 000 fee lamports out of the wallet. On 2026-12-13 the same accounts needed 630 875, 1 099 525 and 847 175:
+   read it each time.
 4. **The 0-or-rent-exempt rule (Solana runtime, not dvpn).** After any transaction, a plain wallet
    account must hold either **0 lamports or at least the rent-exempt minimum for 0 bytes**. Otherwise
    the transaction fails (`InsufficientFundsForRent`). So never drain a fee payer to a few lamports,

@@ -11,7 +11,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TOOLS, callTool, checkInput, handleMessage, resolveCli, serve } from './server.js';
+import { TOOLS, callTool, checkInput, directEnv, handleMessage, limitProblem, pickBackend, resolveCli, serve } from './server.js';
 
 const NODE = '6AaXvhZ1Q2w3e4r5t6y7u8i9o1p2a3s4d5f6g7h8j9k1';
 
@@ -292,9 +292,9 @@ test('Windows: a client with the pre-install PATH finds the default install fold
   assert.equal(resolveCli(env, 'linux', only(cmd, exe)), null);
 });
 
-test('missing CLI → install hint, no spawn', async () => {
+test('missing CLI and no standalone scripts → install hint, no spawn', async () => {
   const s = fakeSpawn();
-  const r = await callTool('vpn_status', {}, { env: { PATH: '' }, platform: 'linux', spawnFn: s.fn });
+  const r = await callTool('vpn_status', {}, { env: { PATH: '' }, platform: 'linux', spawnFn: s.fn, directDir: join(tmpdir(), 'ap-no-direct-here') });
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /sentinel-solana-dvpn-linux/);
   assert.equal(s.calls.length, 0);
@@ -435,7 +435,8 @@ test('correctedAppDoc refuses a correction that no longer matches exactly once',
 
 test('vpn_up refuses max_price without basis (it is per unit of a basis that defaults to the saved setting)', async () => {
   const s = fakeSpawn();
-  const r = await callTool('vpn_up', { max_price: '0.5' }, { env: { PATH: '' }, platform: 'linux', spawnFn: s.fn });
+  // CLI backend (the direct one is per GB only, so there max_price needs no basis: see the direct tests)
+  const r = await callTool('vpn_up', { max_price: '0.5' }, { env: { PATH: '', AGENTIC_PRIVACY_BACKEND: 'cli' }, platform: 'linux', spawnFn: s.fn });
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /basis/);
   assert.equal(s.calls.length, 0);
@@ -594,4 +595,293 @@ test('R5 preview (exit 2): not an error, and its next / defaults pass through', 
 test('R5 the output schema names every lifted field', async () => {
   const { OUTPUT_SCHEMA, FAIL_FIELDS, OK_FIELDS } = await import('./server.js');
   for (const k of [...FAIL_FIELDS, ...OK_FIELDS, 'isError']) assert.ok(OUTPUT_SCHEMA.properties[k], k);
+});
+
+// ─── direct backend (no devnet-dvpn: the standalone scripts direct/*.sh) ───
+
+const fakeDirect = (ext = 'sh') => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-direct-'));
+  mkdirSync(join(root, 'direct'));
+  for (const f of ['connect', 'disconnect', 'refund', 'status', 'fund-request']) writeFileSync(join(root, 'direct', `${f}.${ext}`), '# stand-in\n');
+  return join(root, 'direct');
+};
+// one reply per spawn, in order
+const fakeSeq = (replies) => {
+  const calls = [];
+  const fn = (file, args, opts) => {
+    const { stdout = '', stderr = '', code = 0 } = replies[calls.length] ?? {};
+    calls.push({ file, args, opts });
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    setImmediate(() => { child.stdout.end(stdout); child.stderr.end(stderr); setImmediate(() => child.emit('close', code, null)); });
+    return child;
+  };
+  return { fn, calls };
+};
+const NOCLI = { PATH: '' };
+
+test('direct: backend choice — an installed devnet-dvpn wins; else the scripts (Windows: the .ps1 ones); forced by env', () => {
+  const directDir = fakeDirect();
+  assert.equal(pickBackend({ env: { DEVNET_DVPN_BIN: fakeInstall('linux').bin }, platform: 'linux', directDir }), 'cli');
+  assert.equal(pickBackend({ env: NOCLI, platform: 'linux', directDir }), 'direct');
+  assert.equal(pickBackend({ env: NOCLI, platform: 'darwin', directDir, exists: (p) => p === join(directDir, 'connect.sh') }), 'direct');
+  assert.equal(pickBackend({ env: NOCLI, platform: 'win32', directDir }), null);   // only .sh files here
+  assert.equal(pickBackend({ env: NOCLI, platform: 'linux', directDir: join(tmpdir(), 'ap-none') }), null);
+  assert.equal(pickBackend({ env: { ...NOCLI, AGENTIC_PRIVACY_BACKEND: 'direct' }, platform: 'win32', directDir }), 'direct');
+});
+
+test('direct: vpn_up runs connect.sh with env inputs (never argv), --yes only on yes:true, cwd = repository root', async () => {
+  const directDir = fakeDirect();
+  const line = '{"ok":true,"step":"connect","protocol":"xray","exitIp":"203.0.113.9","next":"sh direct/disconnect.sh"}';
+  const s = fakeSeq([{ stdout: `+ x\n${line}\n` }]);
+  const r = await callTool('vpn_up', { protocol: 'xray', node: NODE, units: 2, max_price: '0.5', yes: true },
+    { env: { ...NOCLI, NODE: 'inherited-must-not-leak', INSTANCE: 'c1' }, platform: 'linux', spawnFn: s.fn, directDir });
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0].file, 'sh');
+  assert.deepEqual(s.calls[0].args, [join(directDir, 'connect.sh'), '--yes']);
+  assert.equal(s.calls[0].opts.cwd, dirname(directDir));
+  assert.equal(s.calls[0].opts.shell, false);
+  const e = s.calls[0].opts.env;
+  assert.equal(e.PROTOCOL, 'xray'); assert.equal(e.NODE, NODE); assert.equal(e.UNITS, '2'); assert.equal(e.MAX_PRICE, '0.5');
+  assert.equal(e.INSTANCE, 'c1');
+  assert.equal(r.isError, false);
+  assert.deepEqual(r.structuredContent.result, JSON.parse(line));
+  assert.equal(r.structuredContent.backend, 'direct');
+  assert.equal(r.structuredContent.command, `PROTOCOL=xray NODE=${NODE} UNITS=2 MAX_PRICE=0.5 sh direct/connect.sh --yes`);
+  const s2 = fakeSeq([{ stdout: '{"ok":false,"needsConfirm":true,"step":"connect","what":"w","next":"sh direct/connect.sh --yes"}\n', code: 2 }]);
+  const p = await callTool('vpn_up', { protocol: 'any' }, { env: { ...NOCLI, NODE: 'x' }, platform: 'linux', spawnFn: s2.fn, directDir });
+  assert.deepEqual(s2.calls[0].args, [join(directDir, 'connect.sh')]);
+  assert.equal(s2.calls[0].opts.env.PROTOCOL, undefined);   // any = the script's default (wireguard)
+  assert.equal(s2.calls[0].opts.env.NODE, undefined);
+  assert.equal(p.isError, false); assert.equal(p.structuredContent.preview, true);
+});
+
+test('direct: what the scripts cannot do is refused before anything runs; max_price needs no basis (per GB only)', async () => {
+  const directDir = fakeDirect();
+  for (const [tool, input, word] of [
+    ['vpn_up', { country: 'DE' }, /country/], ['vpn_up', { plan: NODE }, /plan/], ['vpn_up', { basis: 'per_hour' }, /per GB/],
+    ['vpn_up', { raise_limit: true }, /raise_limit/], ['vpn_connect', { node: NODE, basis: 'per_hour' }, /per GB/],
+    ['vpn_connect', { node: NODE, plan: NODE }, /plan/], ['vpn_settle', { channel: NODE }, /channel/], ['vpn_nodes', { country: 'DE' }, /country/],
+  ]) {
+    const s = fakeSeq([]);
+    const r = await callTool(tool, input, { env: NOCLI, platform: 'linux', spawnFn: s.fn, directDir });
+    assert.equal(r.isError, true, `${tool} ${JSON.stringify(input)}`);
+    assert.match(r.content[0].text, word);
+    assert.equal(s.calls.length, 0);
+  }
+  const s = fakeSeq([{ stdout: '{"ok":false,"needsConfirm":true,"step":"connect","what":"w","next":"x --yes"}\n', code: 2 }]);
+  const r = await callTool('vpn_up', { max_price: '50', basis: 'per_gb' }, { env: NOCLI, platform: 'linux', spawnFn: s.fn, directDir });
+  assert.equal(r.isError, false);
+  const s3 = fakeSeq([{ stdout: '{"ok":false,"needsConfirm":true,"step":"connect","what":"w","next":"x --yes"}\n', code: 2 }]);
+  const r3 = await callTool('vpn_up', { max_price: '50' }, { env: NOCLI, platform: 'linux', spawnFn: s3.fn, directDir });
+  assert.equal(r3.isError, false);
+  assert.equal(s3.calls[0].opts.env.MAX_PRICE, '50');
+});
+
+test('direct: vpn_down — yes: disconnect.sh then refund.sh --yes; a failed disconnect never refunds; no yes: only the refund preview', async () => {
+  const directDir = fakeDirect();
+  const s = fakeSeq([{ stdout: '{"ok":true,"step":"disconnect","next":"sh direct/refund.sh"}\n' }, { stdout: '{"ok":true,"step":"refund","next":"sleep 7200 && sh direct/refund.sh --yes"}\n' }]);
+  const r = await callTool('vpn_down', { yes: true }, { env: NOCLI, platform: 'linux', spawnFn: s.fn, directDir });
+  assert.deepEqual(s.calls.map((c) => c.args), [[join(directDir, 'disconnect.sh')], [join(directDir, 'refund.sh'), '--yes']]);
+  assert.equal(r.structuredContent.result.step, 'refund');
+  assert.equal(r.structuredContent.command, 'sh direct/disconnect.sh && sh direct/refund.sh --yes');
+  const bad = '{"ok":false,"step":"disconnect","code":"tunnel-closing","money":"refund","moneyNote":"held","error":"still up","next":"sudo sentinel-dvpnd service restart --instance c1"}';
+  const s2 = fakeSeq([{ stdout: `${bad}\n`, code: 1 }]);
+  const r2 = await callTool('vpn_down', { yes: true }, { env: NOCLI, platform: 'linux', spawnFn: s2.fn, directDir });
+  assert.equal(s2.calls.length, 1);
+  assert.equal(r2.isError, true);
+  assert.equal(r2.structuredContent.code, 'tunnel-closing');
+  assert.equal(r2.structuredContent.moneyNote, 'held');   // the scripts' moneyNote is lifted, unchanged
+  const s3 = fakeSeq([{ stdout: '{"ok":false,"needsConfirm":true,"step":"refund","what":"w","next":"sh direct/refund.sh --yes"}\n', code: 2 }]);
+  const r3 = await callTool('vpn_down', {}, { env: NOCLI, platform: 'linux', spawnFn: s3.fn, directDir });
+  assert.deepEqual(s3.calls.map((c) => c.args), [[join(directDir, 'refund.sh')]]);   // the session is NOT stopped by a preview
+  assert.equal(r3.structuredContent.preview, true);
+});
+
+test('direct: vpn_agent_status — connected: status.sh only; not connected or no daemon yet: fund-request.sh answers', async () => {
+  const directDir = fakeDirect();
+  const up = '{"ok":true,"step":"status","connected":true,"session":"s","node":"n","protocol":"v2ray","channel":"c","exitIp":"203.0.113.4","next":"sh direct/disconnect.sh  # only if this run started the session","onlyIf":"x"}';
+  const s = fakeSeq([{ stdout: `${up}\n` }]);
+  const r = await callTool('vpn_agent_status', {}, { env: NOCLI, platform: 'linux', spawnFn: s.fn, directDir });
+  assert.equal(s.calls.length, 1); assert.equal(r.structuredContent.result.protocol, 'v2ray');
+  const fr = '{"ok":true,"step":"fund-request","next":"sh direct/connect.sh","owner":"o","device":"d","funded":true}';
+  for (const first of [
+    { stdout: '{"ok":true,"step":"status","connected":false,"next":null}\n' },
+    { stdout: '{"ok":false,"step":"status","code":"daemon-unavailable","money":"none","moneyNote":"n","error":"e","next":"x"}\n', code: 1 },
+  ]) {
+    const s2 = fakeSeq([first, { stdout: `${fr}\n` }]);
+    const r2 = await callTool('vpn_agent_status', {}, { env: NOCLI, platform: 'linux', spawnFn: s2.fn, directDir });
+    assert.deepEqual(s2.calls.map((c) => c.args[0]), [join(directDir, 'status.sh'), join(directDir, 'fund-request.sh')]);
+    assert.equal(r2.isError, false);
+    assert.equal(r2.structuredContent.result.step, 'fund-request');
+  }
+});
+
+test('direct: vpn_nodes — one node search per protocol, tagged with it, sorted by price; next is a connect line', async () => {
+  const directDir = fakeDirect();
+  const a = [{ address: 'A', value: { channel_price_per_gb: 50000000 } }];
+  const b = [{ address: 'B', value: { channel_price_per_gb: 2000000 } }];
+  const s = fakeSeq([{ stdout: JSON.stringify(a) }, { stdout: JSON.stringify(b) }, { stdout: '[]' }, { stdout: '[]' }, { stdout: '[]' }, { stdout: '[]' }]);
+  const r = await callTool('vpn_nodes', { sort: 'price' }, { env: NOCLI, platform: 'linux', spawnFn: s.fn, directDir });
+  assert.equal(s.calls.length, 6);
+  assert.deepEqual(s.calls[1].args, ['node', 'search', '--service', 'amneziawg', '--live']);
+  assert.equal(s.calls[0].file, 'sentinel-dvpn');
+  const res = r.structuredContent.result;
+  assert.deepEqual(res.nodes.map((n) => [n.address, n.protocol]), [['B', 'amneziawg'], ['A', 'wireguard']]);
+  assert.equal(res.next, 'PROTOCOL=amneziawg NODE=B sh direct/connect.sh');
+  const s2 = fakeSeq([{ stdout: '[]' }]);
+  await callTool('vpn_nodes', { protocol: 'hysteria2' }, { env: NOCLI, platform: 'linux', spawnFn: s2.fn, directDir });
+  assert.equal(s2.calls.length, 1);
+  const s3 = fakeSeq([{ stderr: 'error: Code: (int) 429', code: 1 }]);
+  const r3 = await callTool('vpn_nodes', {}, { env: NOCLI, platform: 'linux', spawnFn: s3.fn, directDir });
+  assert.equal(r3.isError, true); assert.equal(s3.calls.length, 1);   // stops at the first failed read
+});
+
+test('direct: initialize tells the agent how a script `next` maps to tools', async () => {
+  const directDir = fakeDirect();
+  const d = await handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, { env: NOCLI, platform: 'linux', directDir });
+  assert.match(d.result.instructions, /sh direct\/connect\.sh` maps to vpn_up/);
+  const c = await handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, { env: { DEVNET_DVPN_BIN: fakeInstall('linux').bin }, platform: 'linux', directDir });
+  assert.doesNotMatch(c.result.instructions, /direct\/connect/);
+});
+
+// ─── direct backend on Windows (direct\*.ps1, run by Windows PowerShell) ───
+
+const PS_EXE = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+const PS_ARGS = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
+const WINENV = { Path: '', SystemRoot: 'C:\\Windows', ProgramFiles: 'C:\\Program Files' };
+const PS_LINE = 'powershell -NoProfile -ExecutionPolicy Bypass -File direct\\';
+
+test('direct, Windows: backend choice — the .ps1 scripts answer; an installed app still wins; no scripts, no backend', () => {
+  const directDir = fakeDirect('ps1');
+  assert.equal(pickBackend({ env: WINENV, platform: 'win32', directDir }), 'direct');
+  assert.equal(pickBackend({ env: WINENV, platform: 'linux', directDir }), null);
+  assert.equal(pickBackend({ env: { ...WINENV, DEVNET_DVPN_BIN: fakeInstall('win32').bin }, platform: 'win32', directDir }), 'cli');
+  assert.equal(pickBackend({ env: WINENV, platform: 'win32', directDir: join(tmpdir(), 'ap-none') }), null);
+});
+
+test('direct, Windows: vpn_up runs connect.ps1 in Windows PowerShell: no shell, inputs by env, same JSON, same exit code', async () => {
+  const directDir = fakeDirect('ps1');
+  const line = '{"ok":true,"step":"connect","protocol":"xray","exitIp":"203.0.113.9","next":"x"}';
+  const s = fakeSeq([{ stdout: `+ x\r\n${line}\r\n` }]);
+  const env = { ...WINENV, node: 'inherited-must-not-leak', Yes: '1', units: '9', PSModulePath: 'C:\\pwsh7', INSTANCE: 'c1' };
+  const r = await callTool('vpn_up', { protocol: 'xray', node: NODE, units: 2, max_price: '0.5', yes: true }, { env, platform: 'win32', spawnFn: s.fn, directDir });
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0].file, PS_EXE);
+  assert.deepEqual(s.calls[0].args, [...PS_ARGS, join(directDir, 'connect.ps1'), '--yes']);
+  assert.equal(s.calls[0].opts.shell, false);
+  assert.equal(s.calls[0].opts.cwd, dirname(directDir));
+  const e = s.calls[0].opts.env;
+  assert.equal(e.PROTOCOL, 'xray'); assert.equal(e.NODE, NODE); assert.equal(e.UNITS, '2'); assert.equal(e.MAX_PRICE, '0.5'); assert.equal(e.INSTANCE, 'c1');
+  for (const k of ['node', 'Yes', 'units', 'PSModulePath']) assert.equal(Object.hasOwn(e, k), false, k);   // names ignore case there
+  assert.deepEqual(r.structuredContent.result, JSON.parse(line));
+  assert.equal(r.structuredContent.backend, 'direct');
+  assert.equal(r.structuredContent.command, `$env:PROTOCOL='xray'; $env:NODE='${NODE}'; $env:UNITS='2'; $env:MAX_PRICE='0.5'; ${PS_LINE}connect.ps1 --yes`);
+  const s2 = fakeSeq([{ stdout: '{"ok":false,"needsConfirm":true,"step":"connect","what":"w","next":"x --yes"}\r\n', code: 2 }]);
+  const p = await callTool('vpn_up', {}, { env: WINENV, platform: 'win32', spawnFn: s2.fn, directDir });
+  assert.deepEqual(s2.calls[0].args, [...PS_ARGS, join(directDir, 'connect.ps1')]);
+  assert.equal(p.structuredContent.preview, true); assert.equal(p.structuredContent.exitCode, 2); assert.equal(p.isError, false);
+  const s3 = fakeSeq([{ stdout: '{"ok":false,"step":"connect","code":"needs-root","money":"none","moneyNote":"m","error":"e","next":"n"}\r\n', code: 3 }]);
+  const f = await callTool('vpn_up', {}, { env: WINENV, platform: 'win32', spawnFn: s3.fn, directDir });
+  assert.equal(f.isError, true); assert.equal(f.structuredContent.exitCode, 3); assert.equal(f.structuredContent.code, 'needs-root');
+});
+
+test('direct, Windows: vpn_down and vpn_agent_status keep their plans', async () => {
+  const directDir = fakeDirect('ps1');
+  const opt = (fn) => ({ env: WINENV, platform: 'win32', spawnFn: fn, directDir });
+  const names = (s) => s.calls.map((c) => [c.args[4], ...c.args.slice(5)]);
+  const s = fakeSeq([{ stdout: '{"ok":true,"step":"disconnect","next":"x"}\n' }, { stdout: '{"ok":true,"step":"refund","next":"y"}\n' }]);
+  const r = await callTool('vpn_down', { yes: true }, opt(s.fn));
+  assert.deepEqual(names(s), [[join(directDir, 'disconnect.ps1')], [join(directDir, 'refund.ps1'), '--yes']]);
+  assert.equal(r.structuredContent.command, `${PS_LINE}disconnect.ps1; ${PS_LINE}refund.ps1 --yes`);
+  const s2 = fakeSeq([{ stdout: '{"ok":false,"step":"disconnect","code":"tunnel-closing","money":"refund"}\n', code: 1 }]);
+  await callTool('vpn_down', { yes: true }, opt(s2.fn));
+  assert.equal(s2.calls.length, 1);   // a failed disconnect never refunds
+  const s3 = fakeSeq([{ stdout: '{"ok":false,"needsConfirm":true,"step":"refund","what":"w","next":"x"}\n', code: 2 }]);
+  await callTool('vpn_down', {}, opt(s3.fn));
+  assert.deepEqual(names(s3), [[join(directDir, 'refund.ps1')]]);
+  const s4 = fakeSeq([{ stdout: '{"ok":true,"step":"status","connected":false,"next":null}\n' }, { stdout: '{"ok":true,"step":"fund-request","next":"x"}\n' }]);
+  await callTool('vpn_agent_status', {}, opt(s4.fn));
+  assert.deepEqual(names(s4), [[join(directDir, 'status.ps1')], [join(directDir, 'fund-request.ps1')]]);
+});
+
+test('direct, Windows: vpn_nodes finds sentinel-dvpn.exe in the kit folder when PATH is old; next is a PowerShell line', async () => {
+  const directDir = fakeDirect('ps1');
+  const kit = 'C:\\Program Files\\Agentic Privacy\\bin\\sentinel-dvpn.exe';
+  const ps1 = join(directDir, 'connect.ps1');
+  const s = fakeSeq([{ stdout: JSON.stringify([{ address: 'B', value: { channel_price_per_gb: 2000000 } }]) }]);
+  const r = await callTool('vpn_nodes', { protocol: 'xray' }, { env: WINENV, platform: 'win32', spawnFn: s.fn, directDir, exists: (p) => p === kit || p === ps1 });
+  assert.equal(s.calls[0].file, kit);
+  assert.equal(r.structuredContent.result.next, `$env:PROTOCOL='xray'; $env:NODE='B'; ${PS_LINE}connect.ps1`);
+  const s2 = fakeSeq([{ stdout: '[]' }]);
+  await callTool('vpn_nodes', { protocol: 'xray' }, { env: WINENV, platform: 'win32', spawnFn: s2.fn, directDir, exists: (p) => p === ps1 });
+  assert.equal(s2.calls[0].file, 'sentinel-dvpn');
+});
+
+test('direct, Windows: initialize maps the .ps1 lines to tools', async () => {
+  const d = await handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, { env: WINENV, platform: 'win32', directDir: fakeDirect('ps1') });
+  assert.match(d.result.instructions, /direct\\connect\.ps1` maps to vpn_up/);
+  assert.doesNotMatch(d.result.instructions, /sh direct\//);
+});
+
+// ─── the operator's limits: MAX_PRICE and ESCROW in the server's own environment ───
+
+test("direct: the operator's MAX_PRICE is the upper limit and ESCROW the deposit size; a tool can only lower the price", async () => {
+  for (const [platform, ext, lower] of [['linux', 'sh', false], ['win32', 'ps1', true]]) {
+    const directDir = fakeDirect(ext);
+    const lim = lower ? { max_price: '5', Escrow: '5000000' } : { MAX_PRICE: '5', ESCROW: '5000000' };
+    const env = { ...(platform === 'win32' ? WINENV : NOCLI), ...lim, YES: '1' };
+    const run = async (tool, input, e = env) => {
+      const s = fakeSeq([{ stdout: '{"ok":false,"needsConfirm":true,"step":"connect","what":"w","next":"x"}\n', code: 2 }]);
+      return { r: await callTool(tool, input, { env: e, platform, spawnFn: s.fn, directDir }), calls: s.calls };
+    };
+    for (const [input, want] of [[{}, '5'], [{ max_price: '0.5' }, '0.5'], [{ max_price: '5' }, '5'], [{ max_price: '5.000000' }, '5.000000']]) {
+      const { r, calls } = await run('vpn_up', input);
+      assert.equal(r.isError, false, `${platform} ${JSON.stringify(input)}`);
+      assert.equal(calls[0].opts.env.MAX_PRICE, want); assert.equal(calls[0].opts.env.ESCROW, '5000000'); assert.equal(calls[0].opts.env.YES, undefined);
+      assert.equal(Object.keys(calls[0].opts.env).filter((k) => k.toUpperCase() === 'MAX_PRICE').length, 1);   // never two spellings
+    }
+    for (const max of ['5.000001', '50', '05.1']) {
+      const { r, calls } = await run('vpn_up', { max_price: max, yes: true });
+      assert.equal(r.isError, true, max); assert.equal(calls.length, 0); assert.match(r.content[0].text, /operator's limit of 5 tDVPN/);
+    }
+    // UNITS: the default and the most a tool may ask for, on both paying tools
+    const uenv = { ...env, UNITS: '3' };
+    for (const [tool, input, want] of [['vpn_up', {}, '3'], ['vpn_up', { units: 2 }, '2'], ['vpn_connect', { node: NODE, units: 3 }, '3'], ['vpn_connect', { node: NODE, units: 4 }, null], ['vpn_up', { units: 10 }, null]]) {
+      const { r, calls } = await run(tool, input, uenv);
+      assert.equal(r.isError, want === null, `${tool} ${JSON.stringify(input)}`);
+      if (want === null) { assert.equal(calls.length, 0); assert.match(r.content[0].text, /operator's limit of 3 GB/); } else assert.equal(calls[0].opts.env.UNITS, want);
+    }
+    const c = await run('vpn_connect', { node: NODE });
+    assert.equal(c.calls[0].opts.env.MAX_PRICE, '5');   // a chosen node is held to the limit too
+    const w = await run('vpn_wallet', {});
+    assert.equal(w.calls[0].opts.env.ESCROW, '5000000');   // fund-request counts with the same deposit
+    // a limit that cannot be read stops the call, even when the tool names a price of its own
+    for (const bad of [{ MAX_PRICE: 'abc' }, { MAX_PRICE: '0' }, { MAX_PRICE: '1e3' }, { ESCROW: '-1' }, { ESCROW: '5.5' }, { UNITS: '0' }, { UNITS: 'x' }]) {
+      const b = await run('vpn_up', { max_price: '1', yes: true }, { ...(platform === 'win32' ? WINENV : NOCLI), ...bad });
+      assert.equal(b.r.isError, true, JSON.stringify(bad)); assert.equal(b.calls.length, 0); assert.match(b.r.content[0].text, /operator must fix/);
+    }
+    const none = await run('vpn_up', { max_price: '50' }, { ...(platform === 'win32' ? WINENV : NOCLI), MAX_PRICE: '', ESCROW: '' });
+    assert.equal(none.calls[0].opts.env.MAX_PRICE, '50'); assert.equal(none.calls[0].opts.env.ESCROW, undefined);   // empty = not set
+  }
+});
+
+test("direct: a price-cap answer under the operator's limit says no tool can raise it", async () => {
+  const directDir = fakeDirect();
+  const line = '{"ok":false,"step":"connect","code":"price-cap","money":"none","moneyNote":"m","error":"e","next":"MAX_PRICE=52 sh direct/connect.sh"}\n';
+  for (const [env, want] of [[{ ...NOCLI, MAX_PRICE: '5' }, true], [NOCLI, false]]) {
+    const s = fakeSeq([{ stdout: line, code: 4 }]);
+    const r = await callTool('vpn_up', {}, { env, platform: 'linux', spawnFn: s.fn, directDir });
+    assert.equal(r.content.some((c) => /price limit is the operator's/.test(c.text)), want);
+    assert.equal(r.structuredContent.next, 'MAX_PRICE=52 sh direct/connect.sh');   // the script's own answer stays as it is
+  }
+});
+
+test('directEnv and limitProblem: the inherited env is never changed; tools that do not pay ignore a bad limit', () => {
+  const env = Object.freeze({ ...NOCLI, NODE: 'x', MAX_PRICE: '5' });
+  assert.deepEqual(directEnv(env, 'linux'), { PATH: '', MAX_PRICE: '5' });
+  assert.equal(env.NODE, 'x');
+  assert.equal(limitProblem('vpn_down', {}, { MAX_PRICE: 'abc' }, 'linux'), null);   // refunds must always work
 });

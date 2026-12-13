@@ -26,7 +26,7 @@ set -eu
 # bfail <exit> <code> <message> <next>: the one failure line, then exit (build.sh does not load lib.sh: it needs
 # no wallet and no daemon). Message and next are JSON-escaped like lib.sh's jstr (they carry SRC / DIST / OUT, which
 # are yours: a " becomes ', a \ becomes /, a newline or tab a space), so the line stays valid JSON.
-bjs() { printf '%s' "$1" | tr '"\\\n\t' "'/  "; }
+bjs() { printf '%s' "$1" | tr '"\\\n\t\r' "'/   " | LC_ALL=C tr -d '\000-\037\177'; }
 bfail() {
   echo "error: $3" >&2
   printf '{"ok":false,"step":"build","code":"%s","money":"none","moneyNote":"Nothing was paid.","error":"%s","next":"%s"}\n' "$2" "$(bjs "$3")" "$(bjs "$4")"
@@ -42,9 +42,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 
 # ─── host: Path B runs on Linux only today (macOS / Windows: the app) ───
 OS=$(uname -s)
-APP_NEXT="grep -n -A6 'Two paths' AGENTS.md"   # the two-paths box: the app's install line for this OS
+APP_NEXT="grep -n unsupported-os docs/DIRECT-REFERENCE.md"   # the code's row; the error text has the app's address
 if [ "$OS" != Linux ] && [ "${VERIFY_ONLY:-0}" != 1 ]; then
-  msg="this host is $OS: Path B (direct/) runs on Linux only today, so nothing was built. Use the app (Path A); VERIFY_ONLY=1 only cross-builds the Linux files to compare their SHA-256"
+  msg="this host is $OS: Path B (direct/) runs on Linux only today, so nothing was built. Use the app (Path A): https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet ; VERIFY_ONLY=1 only cross-builds the Linux files to compare their SHA-256"
   echo "error: $msg" >&2
   printf '{"ok":false,"step":"build","code":"unsupported-os","money":"none","moneyNote":"Nothing was paid.","error":"%s","next":"%s"}\n' "$msg" "$APP_NEXT"
   exit 1

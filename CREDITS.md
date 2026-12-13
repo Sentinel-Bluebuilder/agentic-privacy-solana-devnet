@@ -13,8 +13,11 @@
 
 ## Third-party material
 
-This repository contains none. The agent guide, the documents in `docs/` and the MCP server in
-`mcp/` were written for it. The MCP server has no dependencies: it uses only Node.js built-ins.
+The standalone downloads (release `direct-v2`) carry third-party programs: V2Ray, Xray, Hysteria 2, WireGuard,
+AmneziaWG, OpenVPN and others. The list, with versions, licenses and sources: [`direct/licenses/`](direct/licenses/README.md).
+
+The agent guide, the documents in `docs/`, the scripts and the MCP server in `mcp/` were written for this
+repository. The MCP server has no dependencies: it uses only Node.js built-ins.
 
 `docs/AGENT-COMMANDS.md` is a copy of the same file in the Sentinel dVPN app source, under the
 same license as this repository (see [`LICENSE`](LICENSE)).

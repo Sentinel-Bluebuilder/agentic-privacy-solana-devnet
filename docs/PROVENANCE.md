@@ -1,7 +1,7 @@
 # Provenance: where every file an agent runs comes from
 
 Every program and script this repository asks an agent to run, with how to check it. You always have a
-choice: **download and verify** the published file, or (Path B only) **build it from source** and get
+choice: **download and verify** the published file, or (Sentinel's two public tools only) **build it from source** and get
 the same bytes. Terms: [`GLOSSARY.md`](../GLOSSARY.md).
 
 How to verify a download: fetch the release's `SHA256SUMS` from the same release page, then
@@ -37,7 +37,24 @@ public source: `node tools/check-glossary.mjs --src <a clone of sentinel-solana-
 | `Devnet-dVPN-0.3.0-rc.4-x64.dmg` (macOS Intel: the newest Intel build) | `5441414959e639b7be6931334a3540031f3f88be03215de3967f4f709901c977` | [v0.3.0-rc4](https://github.com/Sentinel-Bluebuilder/sentinel-solana-dvpn-macos/releases/tag/v0.3.0-rc4) | not published for this build | not published for this build | Electron (not published for this build) | no | 2026-11-16: release smoke test by the app team; the agent path is not run on it ([`PROOF.md`](PROOF.md)) |
 | `Devnet-dVPN-0.3.0-rc.4-x64-mac.zip` | `5e73736763bdf5ae2fec72d033e9ec0c4699ad6bf5d9225f06a341ad5247bb0d` | [v0.3.0-rc4](https://github.com/Sentinel-Bluebuilder/sentinel-solana-dvpn-macos/releases/tag/v0.3.0-rc4) | not published for this build | not published for this build | Electron (not published for this build) | no | as above |
 
-## Path B: Sentinel's own tools (download or build)
+## Path B, release `direct-v2`: the standalone bundles (download)
+
+The one-line install takes one bundle per system and checks every file. What is inside:
+
+| File | SHA-256 | Where it comes from |
+|---|---|---|
+| `sentinel-dvpnd`, Linux x64 | `36d8c6d7976a3d55225b84140c188553544848fc100cf36f39e8c7446dc67852` | the same file as in the v0.3.0 app's Linux package: our patched build; the patch source is not published |
+| `sentinel-dvpnd.exe`, Windows x64 | `49560b200c5ac1d0d39f06eb56d2507216d242ac8a8662f3016654357c7d5197` | the same, from the v0.3.0 Windows installer |
+| `sentinel-dvpnd`, macOS arm64 | `a56f8a95a7e06e782fad4b8aa85dca4186442cb0c8d16035434ca7668d9c0843` | the same, from the v0.3.0 macOS app |
+| `pipe-bridge.exe`, Windows x64 | `f9b75e5849764edbc7ee32c64d26d9eb4f84c86d05c69ab7744d663b3d05c517` | the same, from the v0.3.0 Windows installer |
+| `sentinel-dvpn`, Linux x64 | `7131e22a37a945063b8e6758ef4702f081cbfd0b580cbef55ddc9d086dbc7095` | Sentinel's public source at `26de5240`; a build from source gives the same hash |
+| `sentinel-dvpn.exe`, Windows x64 | `e132cf0892e33372efbf360aeaf1dedb0ad5e5e2e21d4e4d492d88ec03e0f3e5` | as above |
+| `sentinel-dvpn`, macOS arm64 | `06fbdf29c820266a2aced9604abc10e4ece9b22f691ccf62a1883bb199f005de` | as above |
+| the protocol programs | in the bundle's `SHA256SUMS` | their public projects: versions, licenses and sources in [`direct/licenses/`](../direct/licenses/README.md) |
+
+Want only public source? Use the next section (Linux).
+
+## Path B, release `direct-v1`: Sentinel's own tools (download or build)
 
 Built from Sentinel's public source, [`sentinel-official/sentinel-solana`](https://github.com/sentinel-official/sentinel-solana),
 with the devnet ids passed at link time. The release `direct-v1` holds the same bytes as a build from source
@@ -51,8 +68,8 @@ with the same Go version: build it yourself and the hashes match.
 | `sentinel-dvpn-linux-arm64` | `01858093aea92693eed2cb2e82bb767349567e20edad5e28d14a3bf5a67755f7` | [direct-v1](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/tag/direct-v1) | as above | `sh direct/build.sh` (builds amd64 and arm64) | as above | yes | as above |
 
 The exact `git` and `make` lines `build.sh` runs, and the expected `sentinel-dvpn version` output, are in
-[`DIRECT.md`](DIRECT.md), "1. Get the tools". The same four lines are in this repository's
-[`direct/SHA256SUMS`](../direct/SHA256SUMS), which `direct/install.sh` checks the download against.
+[`DIRECT-REFERENCE.md`](DIRECT-REFERENCE.md), "1. Get the tools". The same four lines are in this repository's
+[`direct/SHA256SUMS`](../direct/SHA256SUMS), which the build is compared with.
 
 ## Program and mint (both paths)
 
@@ -65,14 +82,14 @@ Any other `programId` or `mint`: you have the wrong build. Pay nothing.
 
 ## Scripts in this repository
 
-`install.sh`, `install.ps1` and `direct/*.sh` are plain text in this repository; read them before you run
+`install.sh`, `install.ps1`, `direct/*.sh` and `direct/*.ps1` are plain text in this repository; read them before you run
 them. Their provenance is the commit you cloned or downloaded:
 
 | File | Source @ commit | Check |
 |---|---|---|
 | [`install.sh`](../install.sh) (Linux, macOS app installer) | [this repository's commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/install.sh) | `git log -1 --format=%H -- install.sh` names the commit; `sha256sum install.sh` |
 | [`install.ps1`](../install.ps1) (Windows app installer) | [commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/install.ps1) | `git log -1 --format=%H -- install.ps1`; `Get-FileHash install.ps1` |
-| [`direct/`](../direct) (`install.sh`, `build.sh`, `fund-request.sh`, `fund-device.sh`, `connect.sh`, `disconnect.sh`, `refund.sh`, `selftest.sh`, `lib.sh`) | [commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/direct) | `git log -1 --format=%H -- direct`; `sha256sum direct/*.sh` |
+| [`direct/`](../direct) (the standalone scripts, `.sh` and `.ps1`) | [commits](https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/commits/main/direct) | `git log -1 --format=%H -- direct`; `sha256sum direct/*.sh`; in the release download: its `SHA256SUMS` |
 
 Fetched with `curl … | sh` instead of `git clone`, a script comes from `main` at that moment: to pin it,
 replace `main` in the URL with a commit id from the commit list above.

@@ -27,14 +27,14 @@ else
 fi
 
 if [ -f "$ROUTES" ]; then
-  while read -r ip; do run sudo ip route del "$ip/32" || true; done < "$ROUTES"
+  while read -r ip; do plat_route_del "$ip" || echo "route $ip/32 was already gone" >&2; done < "$ROUTES"
   rm -f "$ROUTES"
 fi
 
 sleep 2
 IP=$(public_ip 10)
-if ip -br link | awk -v t="dvpn-$INSTANCE" '$1==t{f=1} END{exit !f}'; then
-  fail "$E_OTHER" tunnel-closing "interface dvpn-$INSTANCE is still up after stop" \
-    "sudo sentinel-dvpnd service restart --instance $INSTANCE" refund "No new money was spent ($SPENT base units used so far); the unused escrow is still held: sh direct/refund.sh --yes returns it."
+if plat_tunnel_up; then
+  fail "$E_OTHER" tunnel-closing "$(plat_tunnel_name) is still up after stop" \
+    "$(plat_svc_restart_cmd)" refund "No new money was spent ($SPENT base units used so far); the unused escrow is still held: sh direct/refund.sh --yes returns it."
 fi
-summary true disconnect "sh direct/refund.sh" "\"alternatives\":[\"sh direct/connect.sh\"],\"note\":\"refund.sh gets the unspent escrow back; connect.sh starts a new session\",\"session\":\"$SESSION\",\"spent\":$SPENT,\"ip\":\"$IP\",\"tunnel\":\"down\""
+summary true disconnect "sh direct/refund.sh" "\"alternatives\":[\"sh direct/connect.sh\"],\"note\":\"refund.sh gets the unspent escrow back; connect.sh starts a new session; spent is measured use: the node may collect up to the 100 MB blocks already signed\",\"session\":\"$SESSION\",\"spent\":$SPENT,\"ip\":\"$IP\",\"tunnel\":\"down\""

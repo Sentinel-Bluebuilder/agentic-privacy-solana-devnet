@@ -32,21 +32,21 @@ Rules of the tool:
 
 > **Two paths. Pick one.** Both use the same chain, the same nodes and the same tDVPN.
 >
-> | | Path A: the app (this page) | Path B: Sentinel's own tools, no app |
+> | | Path A: the app (this page) | Path B: the standalone tools, no app |
 > |---|---|---|
-> | Runs on | Windows, Linux, macOS | **Linux only today** (x86_64, arm64, systemd + `sudo`; proven on Ubuntu 24.04 x86_64). macOS / Windows: use the app (Path A) |
-> | You install | the Devnet dVPN app (`devnet-dvpn`) | `sentinel-dvpnd` + `sentinel-dvpn`, Sentinel's public tools |
-> | Get it | download + verify against the release SHA256SUMS; source: [`docs/PROVENANCE.md`](docs/PROVENANCE.md) | download + verify, or build from source (`sh direct/build.sh`): [`docs/PROVENANCE.md`](docs/PROVENANCE.md) |
-> | First command | after install: `devnet-dvpn agent status --json` | the three lines below |
-> | Then | follow `next` in each answer | follow `next` in each answer (`disconnect.sh`, then `refund.sh --yes`) |
-> | Read | this page, from "Quick path" | full steps: [`docs/DIRECT.md`](docs/DIRECT.md) |
+> | Runs on | Windows, Linux, macOS | Linux x64 (Ubuntu / Debian), macOS (Apple silicon), Windows x64 |
+> | You install | the Devnet dVPN app (`devnet-dvpn`) | scripts + `sentinel-dvpn` + `sentinel-dvpnd` (the same daemon file as in the app) |
+> | Get it | download + verify against the release SHA256SUMS; source: [`docs/PROVENANCE.md`](docs/PROVENANCE.md) | one line below; it checks every file's SHA-256 |
+> | First command | after install: `devnet-dvpn agent status --json` | `sh direct/fund-request.sh` |
+> | Then | follow `next` in each answer | follow `next` in each answer |
+> | Read | this page, from "Quick path" | [`docs/DIRECT.md`](docs/DIRECT.md); what is proven per system and protocol: [`docs/PROOF.md`](docs/PROOF.md) |
 >
-> Path B, the first three lines (after the second, fund the address it prints: `sh direct/fund-request.sh` names the one message to send):
+> Path B, Linux or macOS (Windows, in an administrator PowerShell: `irm https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.ps1 | iex`):
 >
 > ```sh
-> git clone https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet && cd agentic-privacy-solana-devnet
-> sudo sh direct/install.sh    # downloads release direct-v1, checks it against direct/SHA256SUMS, sets up the key and daemon
-> sh direct/connect.sh --yes   # connects; prints {"ok":true,"exitIp":...}
+> curl -fsSL https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.sh | sh
+> cd agentic-privacy && sh direct/fund-request.sh   # prints the one message to send to your funder
+> sh direct/connect.sh                              # preview; then the same with --yes
 > ```
 >
 > Your own code instead of a CLI: [`docs/BUILD-YOUR-OWN-CLIENT.md`](docs/BUILD-YOUR-OWN-CLIENT.md).
@@ -139,7 +139,7 @@ Every step at a glance (amounts are today's devnet ones; the answers name the ex
 | `daemon init` | makes the device key, here only | nothing | the device key | not needed |
 | `device setup --yes` | lets the device spend up to the spending limit | about 0.05 SOL to the device (yours) + a fee | `device`, `ready` | `device revoke --yes` (the SOL stays on the device) |
 | `daemon install --yes` | installs the VPN service | nothing on chain | `daemon doctor --json` checks | `daemon uninstall --yes` (Windows: remove the app, Settings > Apps) |
-| `agent up --yes` | picks a node, pays a deposit, connects | the deposit (the node gets only what you use) + about 0.0022 SOL rent for the deposit account (back when it is settled) + a fee | `connected`, `node`, `exitIp`, `deposit`, `next` | `agent down --yes` |
+| `agent up --yes` | picks a node, pays a deposit, connects | the deposit (the node gets only what you use) + 0.001 to 0.002 SOL rent for the deposit account (back when it is settled) + a fee | `connected`, `node`, `exitIp`, `deposit`, `next` | `agent down --yes` |
 | `agent down --yes` | disconnects, starts closing deposits | a fee | `refundable`, `readyAt`, `next` | `agent up --yes` (a new deposit) |
 | `settle run` / `settle withdraw --yes` | finishes the close, moves refunds to the wallet | a fee | `held` back to `tdvpn` | not needed |
 
@@ -276,7 +276,7 @@ SOL alone (`solana airdrop 1 <ADDRESS> --url devnet`; often rate-limited).
 Minimum SOL: a **new device** needs its setup amount plus fees (today about 0.06 SOL: `device setup`
 moves 0.05 to the device); a **device already set up** needs only fees. tDVPN: the deposit of the node you
 pick (a per-GB node on devnet: about 0.002). When short, `not-funded` names the exact amounts, plus a recommended tDVPN amount that also covers a reconnect. 0.5 SOL and 100 tDVPN are
-comfortable. Each open deposit also holds about 0.0022 SOL (its account rent) until settled.
+comfortable. Each open deposit also holds 0.001 to 0.002 SOL (its account rent; the network sets it) until settled.
 
 **Done when** (run it before section 4; `device setup` then moves 0.05 SOL away):
 

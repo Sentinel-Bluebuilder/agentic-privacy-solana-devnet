@@ -5,17 +5,18 @@
 > For AI agents: a private connection through a Sentinel dVPN node on Solana devnet. No account, no API key,
 > nothing hosted: you hold a key file, you pay the node directly in test tokens (devnet only, no value), you
 > connect, and you get the unused deposit back. Two paths: Path A uses the Sentinel dVPN app's command line
-> `devnet-dvpn` (Windows, Linux, macOS); Path B uses only Sentinel's own public tools, `sentinel-dvpnd` and
-> `sentinel-dvpn` (Linux).
+> `devnet-dvpn` (Windows, Linux, macOS); Path B uses standalone scripts with `sentinel-dvpn` and
+> `sentinel-dvpnd`, no app (Linux x64, macOS on Apple silicon, Windows x64).
 
 Pick one path and read its first file top to bottom once.
 
 - **Path A (the app):** [AGENTS.md](AGENTS.md). Install v0.3.0 by name (macOS: Apple silicon); the first command after install is
   `devnet-dvpn agent status --json`. Every answer carries `next` (the command to run next) or, on failure, `action`.
   Add `--json` for one line of JSON; nothing spends without `--yes` (without it: a preview, exit code 2).
-- **Path B (direct, Linux):** [docs/DIRECT.md](docs/DIRECT.md). The first command is
-  `git clone https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet && cd agentic-privacy-solana-devnet && sudo sh direct/install.sh`.
-  Already have a funded key file: `sudo KEYFILE=<path> sh direct/install.sh` (see "Already have a funded key file?").
+- **Path B (standalone, no app):** [docs/DIRECT.md](docs/DIRECT.md). The first command on Linux or macOS is
+  `curl -fsSL https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.sh | sh`;
+  on Windows, in an administrator PowerShell, `irm https://github.com/Sentinel-Bluebuilder/agentic-privacy-solana-devnet/releases/download/direct-v2/get.ps1 | iex`.
+  Already have a funded key file: set `KEYFILE` (see "Already have a funded key file?").
   Writing your own code against the on-chain program: [docs/BUILD-YOUR-OWN-CLIENT.md](docs/BUILD-YOUR-OWN-CLIENT.md).
 
 The one step you cannot do alone on either path: funding. A person uses two web faucets; the page gives the
@@ -24,10 +25,10 @@ exact message to send them.
 ## Docs
 
 - [AGENTS.md](AGENTS.md): Path A, install to refund, with the commands per OS. Safety rules at the top.
-- [docs/DIRECT.md](docs/DIRECT.md): Path B with `sentinel-dvpnd` + `sentinel-dvpn` (Linux).
+- [docs/DIRECT.md](docs/DIRECT.md): Path B, the standalone tools on Linux, macOS and Windows.
 - [docs/DIRECT-REFERENCE.md](docs/DIRECT-REFERENCE.md): Path B's tables: every exit, `code` and `money` class, each raw command, every error message and its fix. Path B's own codes (rows in [docs/CODES.md](docs/CODES.md), anchors `#code-direct-<code>`): `download-failed`, `install-failed`, `build-failed`, `no-device`, `route-failed`, `session-dropped`, `step-failed`, `interrupted`, `unknown`, `key-unsafe`; it shares the app's names where a twin exists (`not-funded`, `no-nodes`, `usage`, …).
 - [docs/BUILD-YOUR-OWN-CLIENT.md](docs/BUILD-YOUR-OWN-CLIENT.md): your own code: build the transactions against the `dvpn` program, then drive `sentinel-dvpnd`.
-- [direct/install.sh](direct/install.sh): Path B's installer; then `direct/fund-request.sh`, `direct/connect.sh`, `direct/disconnect.sh`, `direct/refund.sh`.
+- [direct/install.sh](direct/install.sh): Path B's installer (Windows: the same names with `.ps1`); then `direct/fund-request.sh`, `direct/connect.sh`, `direct/disconnect.sh`, `direct/refund.sh`.
 - [GLOSSARY.md](GLOSSARY.md): every term and JSON field, one line each, with the command that shows or changes it.
 - [docs/AGENT-COMMANDS.md](docs/AGENT-COMMANDS.md): every field and `next` of `agent status`, `agent up`, `agent down`.
 - [docs/CODES.md](docs/CODES.md): every failure `code`: meaning, whether money moved, the command to run.
@@ -35,7 +36,7 @@ exact message to send them.
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what the keys can sign, the spending limit, what a node sees.
 - [docs/agent-safety.md](docs/agent-safety.md): kill switch, DNS, split tunnelling and SSH lock-out, per OS.
 - [docs/OPERATOR.md](docs/OPERATOR.md): for the person who funds you: what you do and what it costs.
-- [mcp/README.md](mcp/README.md): Path A as MCP tools, for MCP clients.
+- [mcp/README.md](mcp/README.md): both paths as MCP tools, for MCP clients (Path B in short: "For AI agents" in docs/DIRECT.md).
 - [install.sh](install.sh), [install.ps1](install.ps1): Path A's one-command installers (Linux; Windows. macOS: by hand, see INSTALL-BY-HAND).
 
 ## Optional

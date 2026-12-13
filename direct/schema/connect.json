@@ -3,11 +3,77 @@
   "$id": "direct/schema/connect.json",
   "title": "direct/connect.sh last line on success",
   "type": "object",
-  "required": ["ok", "step", "next", "exitIp", "beforeIp", "nodeIp", "node", "session", "channel"],
+  "required": [
+    "ok",
+    "step",
+    "next",
+    "exitIp",
+    "beforeIp",
+    "nodeIp",
+    "node",
+    "session",
+    "channel",
+    "protocol"
+  ],
   "properties": {
-    "ok": {"const": true},
-    "step": {"const": "connect"},
-    "next": {"type": "string", "minLength": 1}, "alreadyConnected": {"const": true}, "note": {"type": "string", "minLength": 1}, "exitIp": {"type": "string"}, "beforeIp": {"type": "string"}, "nodeIp": {"type": "string"}, "node": {"type":"string","pattern":"^[1-9A-HJ-NP-Za-km-z]{32,44}$"}, "session": {"type": "string", "minLength": 1}, "channel": {"type": "string", "minLength": 1}
+    "ok": {
+      "const": true
+    },
+    "step": {
+      "const": "connect"
+    },
+    "next": {
+      "type": "string",
+      "minLength": 1
+    },
+    "alreadyConnected": {
+      "const": true
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "systemWide": {
+      "type": "boolean"
+    },
+    "exitIp": {
+      "type": "string"
+    },
+    "beforeIp": {
+      "type": "string"
+    },
+    "nodeIp": {
+      "type": "string"
+    },
+    "node": {
+      "type": "string",
+      "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+    },
+    "protocol": {
+      "enum": [
+        "wireguard",
+        "amneziawg",
+        "openvpn",
+        "v2ray",
+        "xray",
+        "hysteria2"
+      ]
+    },
+    "proxy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "SOCKS endpoint (host:port) of a V2Ray/Xray session; null or absent for tunnel protocols"
+    },
+    "session": {
+      "type": "string",
+      "minLength": 1
+    },
+    "channel": {
+      "type": "string",
+      "minLength": 1
+    }
   },
   "additionalProperties": false
 }

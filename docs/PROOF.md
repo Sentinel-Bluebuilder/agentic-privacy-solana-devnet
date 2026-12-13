@@ -8,17 +8,60 @@ evidence. The raw logs are kept by those teams and are not published here.
 - **partly**: proven on an earlier build, or only some of it was run.
 - **not proven**: no run yet. The reason is given.
 
-"Earlier build" means a development build from October 2026 with the same command line. The public
-release named in `AGENTS.md` is **v0.3.0-rc4** (2026-11-16, app `0.3.0-rc.4`) on Windows, Linux and macOS: one
-command line, byte-identical on all three apart from the key store. "rc.3" / "rc.3.1" are the releases before it
-(2026-11-16), "rc2" is v0.3.0-rc2 (2026-11-14); most rows below ran on rc2 or rc.3. On rc.4 the release smoke tests
-(one paid WireGuard or V2Ray connect and disconnect per OS, run by the app team) passed; the agent-path rows on rc.4
-are added as they pass. "rc.1" below is 0.3.0-rc.1 (2026-11-12).
+The current app release is **v0.3.0** (2026-11-21): the v0.3.0-rc9 files unchanged, so the app says `0.3.0-rc.9`. The sections
+below say which build each row ran on: "earlier build" is a development build from October 2026 with the same command line,
+"rc.1" 2026-11-12, "rc2" 2026-11-14, "rc.3" / "rc.3.1" and "rc.4" 2026-11-16, "rc8" 2026-11-20. Most detailed rows ran on rc2 or rc.4.
+
+## Standalone path (no app), 2026-12-12: all 6 protocols proven on all 3 systems
+
+What runs: the `direct/` scripts with one bundle per OS. Each bundle holds the same patched daemon the v0.3.0 apps ship, the
+public `sentinel-dvpn` command line and the protocol programs. Paid runs on Solana devnet, on test releases of `direct-v2`. A cell is
+**proven** when the session went active, the exit IP read through the tunnel (or, for V2Ray and Xray, through the local SOCKS
+proxy) was the node's IP, and disconnect left no tunnel route behind. On Windows and macOS the saved route tables show that V2Ray
+and Xray also route the whole machine; the IP of traffic sent outside the proxy was not read in these runs.
+The check that a changed IP really comes from the tunnel, and the `systemWide` field, were added after the paid runs on Windows and
+macOS: there they are tested with stand-in sessions only (on macOS over a real tunnel interface), not on a live one. On Linux they passed a live WireGuard session on
+2026-12-13 (exit IP = node IP, `systemWide` true).
+
+| Protocol | Linux x64 (Ubuntu 24.04) | Windows x64 (Server 2022 runner) | macOS arm64 (macOS 15 runner) |
+|---|---|---|---|
+| One-line install (`get.sh` / `get.ps1`) on a fresh machine, from a test release | proven | proven | proven |
+| Install from the bundle, all 6 protocol programs found | proven | proven | proven |
+| WireGuard | proven (full: connect, status, disconnect, refund) | proven (with live status) | proven (with live status), straight after the install |
+| AmneziaWG | proven | proven | proven |
+| OpenVPN | proven | proven | proven |
+| V2Ray | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) |
+| Xray | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) | proven (through the SOCKS proxy) |
+| Hysteria2 | proven | proven | proven |
+| MCP server (`vpn_up` / `vpn_status` / `vpn_down`) | proven; the refund half of `vpn_down` got a 429 from the public RPC, and `refund --yes` finished it | proven (the daemon hash was not recorded in that run) | not in scope (Linux cell) |
+| Fault cases (`faults`) | proven 2026-12-13 on the release scripts: 309 pass, 0 fail, on the shipped daemon, its hash unchanged after | 203 pass, 1 fail with funds (a wrong test, fixed); the final scripts without funds, 2026-12-13: 236 pass, 0 fail, 27 skipped (they need funds) | last full run 2026-12-13 on an earlier candidate: 251 pass, 3 fail, the daemon's hash unchanged after. Two fails were a real fault (a changed public IP taken as proof of a tunnel), one a wrong test. Both are fixed and passed free checks on macOS with a real tunnel interface and a stand-in session (14 of 14); the full set was not run again there |
+| Every deposit back, wallet read back at 0 | proven | proven (OpenVPN's node collected 3.04 tDVPN) | proven |
+
+**Correction, 2026-12-12.** Five Linux protocols and the MCP round were first listed as proven from runs on the wrong daemon: a
+fault test had reinstalled the `direct-v1` build from public source over the one in the bundle. They were run again the same
+day on the shipped daemon, installed with the one-line installer. The running process's SHA-256 was the bundle's
+(`36d8c6d7976a3d55225b84140c188553544848fc100cf36f39e8c7446dc67852`) before, during and after each one, and all passed. The fault cases were run again on the shipped daemon too.
+
+Not in scope for the standalone path: Linux arm64 and Intel Macs (no released patched daemon for them; the scripts answer
+`unsupported-arch`), and Android (use the app).
+
+**Two fresh AI agents, 2026-12-13:** each got only `docs/DIRECT.md`, a clean Ubuntu 24.04 machine and a funded key file. Each
+installed with the one line, connected over WireGuard (exit IP = node IP), disconnected and started the refund. The first had to
+guess one setting; the second needed nothing from outside the guide. Their other remarks are fixed in the guide and the scripts.
+Not done on Windows or macOS.
+
+## The app, v0.3.0 (2026-11-21)
+
+Run on the published files:
+- **Windows 11:** upgrade and fresh silent installs, a protected install folder, and the kill switch refused over SSH.
+- **Linux:** install from the `.deb`, setup, connect and disconnect, and the kill switch refused over SSH, also under `sudo`.
+- **macOS (Apple silicon, GitHub macOS 15 runner, run 44875227084):** 32 checks pass, 1 differs (switching wallets, a known fault).
+
+The full agent flow, refund included, was not repeated on v0.3.0: for that, see the earlier builds below.
 
 ## Agent path on v0.3.0-rc8 (2026-11-20)
 
-The current release is **v0.3.0-rc8** on Windows, Linux and macOS (Apple silicon; Intel Macs stay on v0.3.0-rc4). The sections after this one
-are the earlier record.
+On Windows, Linux and macOS (Apple silicon; Intel Macs stay on v0.3.0-rc4). The sections after this one are the earlier record.
 
 - **Published:** Windows `Devnet-dVPN-Setup-0.3.0-rc.8-x64.exe`, Linux `.deb`, `.rpm` and `.AppImage`; each hash is
   in [`docs/PROVENANCE.md`](PROVENANCE.md) and matches the release's `SHA256SUMS`. What changed for an agent:
@@ -213,7 +256,7 @@ The macOS runs in this table are on the **Intel (x64)** build (rc.1 to rc4). rc8
 | Deposits of this computer's device | **known gap** on rc2 | `settle list --device <this computer's device>` refuses ("leave out --device"), so that check works only after a revoke |
 | Per hour, plans, split by address and by app, whole device, kill switch on and persist (across reboots on rc2), allow LAN | proven (earlier builds; persist on rc2) | |
 
-Not proven: the **Apple silicon** build (built and signed, never run). Steps 3 to 6 on rc2 from
+Not proven on the Intel build: steps 3 to 6 on rc2 from
 this page's exact lines (proven on rc.1 and as an rc2 upgrade). After an update, opening the app
 (not the CLI) asks for the Keychain password once.
 
@@ -256,4 +299,4 @@ keeps the wallet and settings. That shows the commands work, not that an agent c
   0.05 SOL of fee SOL; it can't be sent back until the next build. A failure in the middle of a `device switch`
   is covered by unit tests only, not by a live run. Repeated device setups can leave a token approval larger than
   the limit you set, and lowering the limit doesn't reduce it yet.
-- The MCP server making a paid connection: its unit tests pass and a live check against real devnet nodes passed on Linux (2026-11-15, read-only tools and previews only).
+- The MCP server making a paid connection **with the app**: its unit tests pass and a live check against real devnet nodes passed on Linux (2026-11-15, read-only tools and previews only). With the standalone tools it did (see the first table).

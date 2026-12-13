@@ -7,7 +7,18 @@
 //
 //   node mcp/server.js          # in an MCP config: {"command":"node","args":["<repo>/mcp/server.js"]}
 //
-// Environment (passed through to the CLI unchanged): DVPN_KEYFILE, DVPN_DATA_DIR, …
+// Two backends, picked per call:
+//   cli     devnet-dvpn is installed (on PATH, DEVNET_DVPN_BIN, or the app's usual folders): today's behaviour
+//   direct  no devnet-dvpn, and this repository's standalone scripts are here (direct/*.sh on Linux and macOS,
+//           direct\*.ps1 on Windows, run by Windows PowerShell): each tool runs one script (vpn_down: disconnect
+//           then refund) from the repository root and returns the script's last JSON line and exit code untouched
+//           (direct/schema/, docs/DIRECT.md). On Windows this server must run as administrator, like the scripts.
+//           Inputs travel as the scripts' own env vars (PROTOCOL, NODE, UNITS, MAX_PRICE), never as argv.
+//           MAX_PRICE, UNITS and ESCROW set in this server's own environment are the operator's limits: max_price and
+//           units may ask for less, never for more, and ESCROW is the size of each deposit. No tool can raise them.
+//   AGENTIC_PRIVACY_BACKEND=cli|direct forces one.
+//
+// Environment (passed through to the CLI / scripts unchanged): DVPN_KEYFILE, DVPN_DATA_DIR, INSTANCE, RPC_URL, …
 //   DEVNET_DVPN_BIN   path to the CLI if it is not on PATH
 //                     (Windows: …\Devnet dVPN\bin\devnet-dvpn.cmd; Linux: /usr/bin/devnet-dvpn;
 //                     macOS: /usr/local/bin/devnet-dvpn after `daemon install`, else
@@ -20,7 +31,7 @@ import { createInterface } from 'node:readline';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve, win32 } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER_NAME = 'agentic-privacy';
@@ -186,7 +197,7 @@ export const TOOLS = [
 
 class InputError extends Error {}
 
-export const checkInput = (tool, input) => {
+export const checkInput = (tool, input, backend = 'cli') => {
   if (input === undefined || input === null) input = {};
   if (typeof input !== 'object' || Array.isArray(input)) throw new InputError('arguments must be an object');
   const { properties, required = [] } = tool.inputSchema;
@@ -213,7 +224,7 @@ export const checkInput = (tool, input) => {
     if (p.enum && !p.enum.includes(v)) throw new InputError(`${k} must be one of: ${p.enum.join(', ')}`);
     if (p.pattern && !new RegExp(p.pattern).test(v)) throw new InputError(`${k} is not valid: "${v.slice(0, 60)}"`);
   }
-  const problem = tool.check?.(input);
+  const problem = backend === 'direct' ? directProblem(tool.name, input) : tool.check?.(input);
   if (problem) throw new InputError(problem);
   return input;
 };
@@ -283,7 +294,10 @@ const INSTALL_FIX = 'Install Devnet dVPN v0.3.0-rc4 or newer for this OS (the ag
   + 'Linux (/usr/bin/devnet-dvpn): https://github.com/Sentinel-Bluebuilder/sentinel-solana-dvpn-linux/releases, '
   + 'macOS (copy the app from the .dmg to /Applications; this server then finds "/Applications/Devnet dVPN.app/Contents/Resources/bin/devnet-dvpn"; '
   + '/usr/local/bin/devnet-dvpn appears only after `daemon install --yes`): https://github.com/Sentinel-Bluebuilder/sentinel-solana-dvpn-macos/releases — '
-  + 'or set DEVNET_DVPN_BIN to its path, then restart this MCP server.';
+  + 'or set DEVNET_DVPN_BIN to its path, then restart this MCP server. '
+  + 'Without the app (Linux / macOS): the standalone scripts of this repository, `sudo sh direct/install.sh` from its root '
+  + '(docs/DIRECT.md), or on Windows `powershell -NoProfile -ExecutionPolicy Bypass -File direct\\install.ps1` as administrator; '
+  + 'this server then uses them by itself.';
 
 // ─── Running one CLI command ─────────────────────────────────────────────────
 
@@ -337,9 +351,205 @@ export const runCli = (argv, { timeoutMs = CLI_TIMEOUT_MS.default, env = process
   });
 });
 
+// ─── Direct backend: the standalone scripts (direct/*.sh, direct\*.ps1), when no devnet-dvpn is installed ───
+
+export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DIRECT_DIR = join(REPO_ROOT, 'direct');
+// Inputs the scripts read from env. Cleared from the inherited env first, so only what this call sets reaches them.
+const DIRECT_VARS = ['PROTOCOL', 'NODE', 'YES'];
+// The operator's limits: kept from the server's own env (empty = not set).
+const LIMIT_VARS = ['MAX_PRICE', 'ESCROW', 'UNITS'];
+
+// Windows environment names ignore case, but a plain object copy of process.env does not.
+const envKeys = (env, name, platform) => Object.keys(env).filter((k) => (platform === 'win32' ? k.toUpperCase() === name.toUpperCase() : k === name));
+const envValue = (env, name, platform) => env[envKeys(env, name, platform)[0]] ?? '';
+
+/** The env every script of this call starts from: inherited, minus the call's own inputs, with the operator's limits. */
+export const directEnv = (env, platform = process.platform) => {
+  const base = { ...env };
+  const limits = LIMIT_VARS.map((k) => [k, envValue(env, k, platform)]).filter(([, v]) => v !== '');
+  // PSModulePath: one inherited from PowerShell 7 makes Windows PowerShell 5.1 load the wrong modules; unset, it uses its own
+  for (const name of [...DIRECT_VARS, ...LIMIT_VARS, ...(platform === 'win32' ? ['PSModulePath'] : [])]) {
+    for (const k of envKeys(base, name, platform)) delete base[k];
+  }
+  return { ...base, ...Object.fromEntries(limits) };
+};
+
+const baseUnits = (s) => { const [a, b = ''] = s.split('.'); return BigInt(a || '0') * 1_000_000n + BigInt(b.padEnd(6, '0')); };
+
+/** Why the operator's limits forbid this call, or null. Checked before anything runs. */
+export const limitProblem = (name, input, env, platform = process.platform) => {
+  if (name !== 'vpn_up' && name !== 'vpn_connect') return null;
+  const price = envValue(env, 'MAX_PRICE', platform);
+  const escrow = envValue(env, 'ESCROW', platform);
+  const units = envValue(env, 'UNITS', platform);
+  // a limit nobody can read must stop the call: passing max_price instead would drop the operator's limit
+  if (price && (!/^(\d+(\.\d{1,6})?|\.\d{1,6})$/.test(price) || baseUnits(price) === 0n)) return `MAX_PRICE="${price.slice(0, 40)}" in this server's environment is not a tDVPN price above 0; the operator must fix or remove it`;
+  if (escrow && !/^[1-9]\d*$/.test(escrow)) return `ESCROW="${escrow.slice(0, 40)}" in this server's environment is not a whole number of base units above 0; the operator must fix or remove it`;
+  if (units && !/^[1-9]\d{0,8}$/.test(units)) return `UNITS="${units.slice(0, 40)}" in this server's environment is not a whole number of GB above 0; the operator must fix or remove it`;
+  if (units && input.units !== undefined && input.units > Number(units)) return `units ${input.units} is above the operator's limit of ${units} GB per deposit (UNITS in this server's environment); pass ${units} or less, or leave units out`;
+  if (price && input.max_price && baseUnits(input.max_price) > baseUnits(price)) return `max_price ${input.max_price} is above the operator's limit of ${price} tDVPN per GB (MAX_PRICE in this server's environment); pass ${price} or less, or leave max_price out`;
+  return null;
+};
+
+const scriptFile = (sh, platform) => (platform === 'win32' ? sh.replace(/\.sh$/, '.ps1') : sh);
+
+/** 'cli' | 'direct' | null. A devnet-dvpn that is found (even a broken one, whose error is then shown) wins. */
+export const pickBackend = ({ env = process.env, platform = process.platform, exists = existsSync, directDir = DIRECT_DIR } = {}) => {
+  const forced = env.AGENTIC_PRIVACY_BACKEND;
+  if (forced === 'cli' || forced === 'direct') return forced;
+  if (resolveCli(env, platform, exists)) return 'cli';
+  if (exists(join(directDir, scriptFile('connect.sh', platform)))) return 'direct';
+  return null;
+};
+
+// What the scripts cannot do (the app's CLI can): refused before anything runs, saying why.
+const DIRECT_UNSUPPORTED = {
+  vpn_nodes: { country: 'the standalone scripts have no country filter (node search lists by protocol only)' },
+  vpn_connect: {
+    plan: 'the standalone scripts pay a per-GB deposit only; plans need the app (devnet-dvpn)',
+    basis: (v) => (v === 'per_hour' ? 'the standalone scripts pay per GB only (basis "per_gb")' : null),
+  },
+  vpn_up: {
+    country: 'the standalone scripts have no country filter: pass protocol, or node',
+    plan: 'the standalone scripts pay a per-GB deposit only; plans need the app (devnet-dvpn)',
+    raise_limit: 'the standalone scripts never raise the spending limit by themselves: a spending-limit failure names the owner command',
+    basis: (v) => (v === 'per_hour' ? 'the standalone scripts pay per GB only (basis "per_gb")' : null),
+  },
+  vpn_settle: { channel: 'the refund script settles every finished deposit; it takes no single channel' },
+};
+export const directProblem = (name, input) => {
+  for (const [k, why] of Object.entries(DIRECT_UNSUPPORTED[name] ?? {})) {
+    if (input[k] === undefined || input[k] === null || input[k] === false) continue;
+    const w = typeof why === 'function' ? why(input[k]) : why;
+    if (w) return `${k}: ${w}`;
+  }
+  return null;
+};
+
+/** The script runs (in order) for one tool: [{ script, vars, flags }]. vpn_nodes runs the CLI itself (no script). */
+export const directPlan = (name, i) => {
+  const yes = i.yes === true ? ['--yes'] : [];
+  const units = i.units !== undefined ? { UNITS: String(i.units) } : {};
+  switch (name) {
+    case 'vpn_status': return [{ script: 'status.sh', vars: {}, flags: [] }];
+    case 'vpn_wallet': return [{ script: 'fund-request.sh', vars: {}, flags: [] }];
+    case 'vpn_connect': return [{ script: 'connect.sh', vars: { NODE: i.node, ...units }, flags: yes }];
+    case 'vpn_up': return [{
+      script: 'connect.sh',
+      vars: {
+        ...(i.protocol && i.protocol !== 'any' ? { PROTOCOL: i.protocol } : {}),
+        ...(i.node ? { NODE: i.node } : {}), ...units, ...(i.max_price ? { MAX_PRICE: i.max_price } : {}),
+      },
+      flags: yes,
+    }];
+    case 'vpn_disconnect': return [{ script: 'disconnect.sh', vars: {}, flags: [] }];
+    case 'vpn_settle': return [{ script: 'refund.sh', vars: {}, flags: yes }];
+    // Without yes nothing may change: only refund.sh's preview runs (disconnect.sh would end the session).
+    case 'vpn_down': return i.yes === true
+      ? [{ script: 'disconnect.sh', vars: {}, flags: [] }, { script: 'refund.sh', vars: {}, flags: ['--yes'] }]
+      : [{ script: 'refund.sh', vars: {}, flags: [] }];
+    // Read-only: status.sh; when nothing is connected (or the daemon is not running yet: it starts at the first
+    // connect), fund-request.sh answers instead: balances + the next step (fund, or connect).
+    case 'vpn_agent_status': return [
+      { script: 'status.sh', vars: {}, flags: [], thenIf: (j) => j?.connected === false || j?.code === 'daemon-unavailable' },
+      { script: 'fund-request.sh', vars: {}, flags: [] },
+    ];
+    default: return null;
+  }
+};
+// The command line a person would type for a step, in the machine's own shell.
+const PS_RUN = 'powershell -NoProfile -ExecutionPolicy Bypass -File direct\\';
+const shown = (st, platform) => (platform === 'win32'
+  ? [...Object.entries(st.vars).map(([k, v]) => `$env:${k}='${String(v).replace(/'/g, "''")}';`), `${PS_RUN}${scriptFile(st.script, platform)}`, ...st.flags].join(' ')
+  : [...Object.entries(st.vars).map(([k, v]) => `${k}=${v}`), 'sh', `direct/${st.script}`, ...st.flags].join(' '));
+/** What to spawn for a step, always without a shell. Windows PowerShell is started by its full path, not from PATH. */
+const stepCommand = (st, directDir, env, platform) => {
+  const script = join(directDir, scriptFile(st.script, platform));
+  if (platform !== 'win32') return ['sh', [script, ...st.flags]];
+  const ps = win32.join(envValue(env, 'SystemRoot', platform) || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return [ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...st.flags]];
+};
+// Windows: a client started before install.ps1 still has the old PATH, so look in the kit's folder too.
+const nodeCli = (env, platform, exists) => {
+  if (platform !== 'win32' || onPath(['sentinel-dvpn.exe'], env, exists)) return 'sentinel-dvpn';
+  const kit = envValue(env, 'KIT_DIR', platform) || win32.join(envValue(env, 'ProgramW6432', platform) || envValue(env, 'ProgramFiles', platform) || 'C:\\Program Files', 'Agentic Privacy');
+  const p = win32.join(kit, 'bin', 'sentinel-dvpn.exe');
+  return exists(p) ? p : 'sentinel-dvpn';
+};
+
+const spawnOnce = (file, args, { env, cwd, timeoutMs, spawnFn }) => new Promise((done) => {
+  let child;
+  try {
+    child = spawnFn(file, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: false });
+  } catch (err) {
+    done({ exitCode: null, stdout: '', stderr: '', notFound: `could not start ${file}: ${err.message}` });
+    return;
+  }
+  let stdout = '';
+  let stderr = '';
+  let timedOut = false;
+  let truncated = false;
+  const cap = (buf, chunk) => {
+    if (buf.length + chunk.length <= MAX_OUTPUT_BYTES) return buf + chunk;
+    truncated = true;
+    return (buf + chunk).slice(0, MAX_OUTPUT_BYTES);
+  };
+  child.stdout.setEncoding('utf8').on('data', (c) => { stdout = cap(stdout, c); });
+  child.stderr.setEncoding('utf8').on('data', (c) => { stderr = cap(stderr, c); });
+  const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
+  child.on('error', (err) => { clearTimeout(timer); done({ exitCode: null, stdout, stderr, notFound: `could not start ${file}: ${err.message}` }); });
+  child.on('close', (code, signal) => { clearTimeout(timer); done({ exitCode: code, signal, stdout, stderr, timedOut, truncated }); });
+});
+
+/**
+ * Run a tool's plan. Stops at the first step that does not exit 0 (vpn_down: a failed disconnect never refunds).
+ * Returns the LAST step run, as runCli does, with `command` = every step joined by " && " (Windows: "; ", since 5.1
+ * has no &&) and `steps` = each one.
+ */
+export const runDirect = async (name, input, { env = process.env, timeoutMs = CLI_TIMEOUT_MS.default, spawnFn = spawn, directDir = DIRECT_DIR, platform = process.platform, exists = existsSync } = {}) => {
+  const root = dirname(directDir);
+  const base = directEnv(env, platform);
+  const sep = platform === 'win32' ? '; ' : ' && ';
+  if (name === 'vpn_nodes') {
+    // no script lists nodes: the same read connect.sh makes, per protocol, one after another (public RPC limits)
+    const protos = input.protocol ? [input.protocol] : PROTOCOLS;
+    const nodes = [];
+    const steps = [];
+    const cli = nodeCli(env, platform, exists);
+    for (const p of protos) {
+      const r = await spawnOnce(cli, ['node', 'search', '--service', p, '--live'], { env: base, cwd: root, timeoutMs, spawnFn });
+      steps.push(`sentinel-dvpn node search --service ${p} --live`);
+      if (r.notFound || r.exitCode !== 0) return { ...r, command: steps.join(sep), steps };
+      let list;
+      try {
+        list = JSON.parse(r.stdout.trim() || '[]');
+      } catch (err) {
+        return { ...r, exitCode: 1, stdout: JSON.stringify({ ok: false, step: 'nodes', code: 'unknown', money: 'none', moneyNote: 'Nothing was paid.', error: `node search --service ${p} printed no JSON list: ${err.message}`, next: `sentinel-dvpn node search --service ${p} --live` }), command: steps.join(sep), steps };
+      }
+      for (const n of list) nodes.push({ protocol: p, ...n });
+    }
+    if (input.sort === 'price') nodes.sort((a, b) => (a.value?.channel_price_per_gb ?? Infinity) - (b.value?.channel_price_per_gb ?? Infinity));
+    const best = nodes[0];
+    const answer = { ok: true, step: 'nodes', count: nodes.length, nodes, next: best ? shown({ script: 'connect.sh', vars: { PROTOCOL: best.protocol, NODE: best.address }, flags: [] }, platform) : platform === 'win32' ? `Start-Sleep -Seconds 60; ${PS_RUN}connect.ps1` : 'sleep 60 && sh direct/connect.sh' };
+    return { exitCode: 0, stdout: `${JSON.stringify(answer)}\n`, stderr: '', command: steps.join(sep), steps };
+  }
+  const plan = directPlan(name, input);
+  const steps = [];
+  let last = null;
+  for (const st of plan) {
+    steps.push(shown(st, platform));
+    last = await spawnOnce(...stepCommand(st, directDir, env, platform), { env: { ...base, ...st.vars }, cwd: root, timeoutMs, spawnFn });
+    if (last.notFound) break;
+    // a step with thenIf decides by its answer whether the next one runs; any other step stops on a non-zero exit
+    if (st.thenIf ? !st.thenIf(lastJsonLine(last.stdout)?.json) : last.exitCode !== 0) break;
+  }
+  return { ...last, command: steps.join(sep), steps };
+};
+
 // ─── R5: the CLI's own fields, lifted to the top of structuredContent, never re-worded ───
 // Failure (non-zero exit, not a preview): what went wrong, what money is at stake, what to run.
-export const FAIL_FIELDS = ['error', 'code', 'action', 'money', 'next', 'alsoNext', 'docUrl'];
+export const FAIL_FIELDS = ['error', 'code', 'action', 'money', 'moneyNote', 'next', 'alsoNext', 'docUrl'];
 // Success or preview: the next step and the defaults it used.
 export const OK_FIELDS = ['next', 'defaults', 'alsoNext'];
 /** The fields the CLI answered with, same values (same object references), absent ones left out. */
@@ -355,14 +565,20 @@ export const callTool = async (name, input, opts = {}) => {
   const tool = TOOLS.find((t) => t.name === name);
   const fail = (text, extra = {}) => ({ content: [{ type: 'text', text }], structuredContent: { exitCode: null, ...extra }, isError: true });
   if (!tool) return fail(`unknown tool "${name}"; tools: ${TOOLS.map((t) => t.name).join(', ')}`, { error: 'unknown tool' });
+  const backend = pickBackend(opts);
   let checked;
   try {
-    checked = checkInput(tool, structuredClone(input ?? {}));
+    checked = checkInput(tool, structuredClone(input ?? {}), backend ?? 'cli');
   } catch (err) {
     if (!(err instanceof InputError)) throw err;
     return fail(`bad input: ${err.message}`, { error: err.message, fix: `see the input schema of ${name}` });
   }
-  const r = await runCli(tool.args(checked), { timeoutMs: CLI_TIMEOUT_MS[name] ?? CLI_TIMEOUT_MS.default, ...opts });
+  const forbidden = backend === 'direct' ? limitProblem(name, checked, opts.env ?? process.env, opts.platform) : null;
+  if (forbidden) return fail(`refused, nothing was run: ${forbidden}`, { error: forbidden, backend: 'direct' });
+  const timeoutMs = CLI_TIMEOUT_MS[name] ?? CLI_TIMEOUT_MS.default;
+  const r = backend === 'direct'
+    ? await runDirect(name, checked, { timeoutMs, ...opts })
+    : await runCli(tool.args(checked), { timeoutMs, ...opts });
   if (r.notFound) return fail(`${r.notFound}. ${INSTALL_FIX}`, { error: r.notFound, fix: INSTALL_FIX });
   if (tool.agent && r.exitCode === 3 && /unknown command:\s*agent\b/i.test(r.stderr)) {
     return fail(NO_AGENT_FIX, { exitCode: 3, command: `devnet-dvpn ${r.argv.join(' ')}`, error: 'no agent command in this CLI', fix: NO_AGENT_FIX });
@@ -376,6 +592,9 @@ export const callTool = async (name, input, opts = {}) => {
       content.push({ type: 'text', text: 'a deposit may already be paid and open: vpn_agent_status (or vpn_status) shows it; vpn_disconnect then vpn_settle {"yes": true} (or vpn_down {"yes": true}) gets it back' });
     }
   }
+  if (backend === 'direct' && parsed?.json?.code === 'price-cap' && envValue(opts.env ?? process.env, 'MAX_PRICE', opts.platform ?? process.platform)) {
+    content.push({ type: 'text', text: 'the price limit is the operator\'s (MAX_PRICE in this server\'s environment): no tool can raise it; ask the operator, or pick a cheaper node' });
+  }
   if (r.truncated) content.push({ type: 'text', text: `output passed ${MAX_OUTPUT_BYTES} bytes and was cut, so its JSON may be missing; narrow the request (e.g. vpn_nodes with country or protocol)` });
   // Exit 2 = "needs --yes": a preview, not a failure. Only tools with a `yes` input can get here.
   const preview = r.exitCode === 2 && 'yes' in tool.inputSchema.properties && checked.yes !== true;
@@ -385,7 +604,8 @@ export const callTool = async (name, input, opts = {}) => {
   return {
     content,
     structuredContent: {
-      exitCode: r.exitCode, command: `devnet-dvpn ${r.argv.join(' ')}`, result: parsed ? parsed.json : null,
+      exitCode: r.exitCode, command: backend === 'direct' ? r.command : `devnet-dvpn ${r.argv.join(' ')}`, result: parsed ? parsed.json : null,
+      ...(backend === 'direct' ? { backend: 'direct' } : {}),
       ...(preview ? { preview: true } : {}), ...(r.timedOut ? { timedOut: true } : {}), ...lifted, isError,
     },
     isError,
@@ -417,7 +637,9 @@ export const OUTPUT_SCHEMA = {
   type: 'object',
   properties: {
     exitCode: { type: ['integer', 'null'], description: '0 ok · 1 error · 2 preview (needs yes:true) · 3 wrong usage · rc.6+: 4 needs you/your operator · 5 refused for safety · 6 network, retry later; null = the CLI did not run' },
-    command: { type: 'string', description: 'the exact devnet-dvpn command line that ran' },
+    command: { type: 'string', description: 'the exact devnet-dvpn command line that ran (direct backend: the script lines, joined by " && ", on Windows by "; ")' },
+    backend: { type: 'string', description: 'present and "direct" when the standalone scripts answered (no devnet-dvpn installed)' },
+    moneyNote: { type: 'string', description: 'failure only, direct backend: one sentence about the money, unchanged' },
     result: { type: ['object', 'null'], description: 'the CLI JSON answer: {ok:true,…,next} or {ok:false,error,code,action,money?}' },
     preview: { type: 'boolean', description: 'true when nothing was signed (exit 2): call again with yes:true to do it' },
     isError: { type: 'boolean', description: 'same as the tool result isError: the CLI failed (not a preview)' },
@@ -457,7 +679,16 @@ export const handleMessage = async (msg, opts = {}) => {
             + '→ vpn_connect {node, yes:true} → vpn_disconnect → vpn_settle {yes:true}. '
             + 'A `next` field that runs `… agent up`, `… agent down` or `… agent status` (any path to devnet-dvpn, maybe quoted) '
             + 'maps to vpn_up / vpn_down / vpn_agent_status; `--yes` in it means yes:true. '
-            + 'Each result is the CLI\'s own JSON; exitCode 0 ok, 1 error, 2 needs yes (preview), 3 usage.',
+            + 'Each result is the CLI\'s own JSON; exitCode 0 ok, 1 error, 2 needs yes (preview), 3 usage. '
+            + (pickBackend(opts) !== 'direct' ? '' : (opts.platform ?? process.platform) === 'win32'
+              ? 'THIS MACHINE uses the standalone scripts (no devnet-dvpn): a `next` that runs `direct\\connect.ps1` maps to vpn_up '
+                + '($env:PROTOCOL → protocol, $env:NODE → node, $env:MAX_PRICE → max_price), `direct\\disconnect.ps1` to vpn_disconnect, '
+                + '`direct\\refund.ps1` to vpn_settle, `direct\\fund-request.ps1` to vpn_wallet, `direct\\status.ps1` to vpn_status; '
+                + '`--yes` means yes:true. A `next` that runs install.ps1 or fund-device.ps1, or names sentinel-dvpn, is for a person, not a tool.'
+              : 'THIS MACHINE uses the standalone scripts (no devnet-dvpn): a `next` of `sh direct/connect.sh` maps to vpn_up '
+                + '(PROTOCOL=p → protocol, NODE=n → node, MAX_PRICE=x → max_price), `sh direct/disconnect.sh` to vpn_disconnect, '
+                + '`sh direct/refund.sh` to vpn_settle, `sh direct/fund-request.sh` to vpn_wallet, `sh direct/status.sh` to vpn_status; '
+                + '`--yes` means yes:true. A `next` that starts with sudo (install.sh) or names sentinel-dvpn is for a person, not a tool.'),
         },
       };
     }

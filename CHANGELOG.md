@@ -7,19 +7,36 @@ Terms: [`GLOSSARY.md`](GLOSSARY.md).
 
 Check which release you have: `devnet-dvpn version --json`.
 
+## Standalone tools, direct-v2
+
+Path B without the app. What is proven per system and protocol: [`docs/PROOF.md`](docs/PROOF.md), "Standalone path".
+
+- Runs on Linux x64, macOS (Apple silicon) and Windows x64 (it was Linux only), installed with one line.
+- Six protocols (it was WireGuard only): `PROTOCOL=wireguard|amneziawg|openvpn|v2ray|xray|hysteria2`.
+- The MCP server is in the download and uses these scripts when the app is not installed, on Windows too.
+  `MAX_PRICE`, `ESCROW` and `UNITS` in its environment are limits an agent cannot pass.
+- The bundle's `sentinel-dvpnd` is the patched build from the v0.3.0 app, not the public upstream build of direct-v1.
+- `fund-request`'s minimum is the deposit `connect` will ask for, with the same settings.
+- A lost reply to a transfer is looked up on the chain instead of being reported as "nothing was paid".
+- `refund --revoke` closes every grant of the owner, also those of an old or lost device key.
+- A deposit opened by another device key is no longer reused (the service refuses it).
+- `connect` and `status` no longer take a changed public IP as proof: they answer `tunnel-failed` unless the exit IP is the
+  node's, was read through the session's proxy, or traffic really leaves by the tunnel. `systemWide` says whether all traffic does.
+- `fund-request` offers a small first deposit when the owner key holds less than a full one, also on a new install.
+- Previews read the account rent from the network instead of quoting the amounts of 2026-11-20.
+- The release carries the third-party licenses (`direct/licenses/`) and the source of the GPL programs (`gpl-sources.tar.gz`).
+
 ## v0.3.0
 
 The v0.3.0-rc9 files, promoted unchanged: the same SHA256SUMS on all three OSes, so `devnet-dvpn version --json` still says `0.3.0-rc.9`. Nothing changed for an agent; pin `v0.3.0` (`DVPN_VERSION=v0.3.0`). The app source is public on all three OSes, each at its release commit ([`docs/PROVENANCE.md`](docs/PROVENANCE.md), Path A).
 
 ## v0.3.0-rc9
 
-Draft: each line ships only if its change is in the rc9 build (drop the line otherwise).
-
 On Windows, Linux and macOS (Apple silicon only: Intel Macs stay on v0.3.0-rc4, [docs/OLDER-RELEASES.md](docs/OLDER-RELEASES.md), "Intel Mac").
 
 ### Breaking
-- Spending limit, least privilege: `--raise-limit` and a first `device setup` raise only as far as needed, and
-  `defaults.spendingLimit` is the live grant (`configuredDefault` = Settings). `device setup` with no `--allowance` is
+- Spending limit, least privilege: on `spending-limit`, `next` now sets the limit to exactly this deposit. `--raise-limit`
+  (in `alsoNext`) raises it to the Settings limit, `--raise-limit-to N` to N. `defaults.spendingLimit` is the live grant (`configuredDefault` = Settings). `device setup` with no `--allowance` is
   never refused: the smaller of Settings and the wallet, with a warning.
 
 ### Added
@@ -28,7 +45,6 @@ On Windows, Linux and macOS (Apple silicon only: Intel Macs stay on v0.3.0-rc4, 
 - `keyfile-mode` on Windows: the key file's ACL is checked; `keyfile-lock-failed` when a new key file cannot be locked.
 - `clock-skew` on Windows (`w32time` resync) and in `agent status` (`clockSkewSec`).
 - `killSwitchHolding` in `agent status`: says when the kill switch is on but no longer blocking.
-- The RPC: a dead RPC gets a way out (another RPC) instead of exit 1.
 
 ### Fixed
 - A fresh data dir adopts the installed service's device key (no staging key in `wallet show`).

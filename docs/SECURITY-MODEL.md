@@ -1,6 +1,7 @@
 # Security model
 
 What holds your money, what can spend it, what a node sees, and what we run. For `devnet-dvpn` v0.3.0.
+The standalone tools have their own short version: [`DIRECT.md`](DIRECT.md#two-keys-and-who-pays-what), "Two keys, and who pays what".
 Devnet only: SOL and tDVPN here have no value. Terms: [`GLOSSARY.md`](../GLOSSARY.md).
 
 ## What we host: nothing
@@ -19,7 +20,7 @@ This repository holds documents, the installers and an MCP server that runs on y
 | **Device key** | This computer, made by `daemon init`; used by the VPN service. | Only what the wallet granted it in `device setup`: open, fund, start closing and close deposits with nodes, and open plan subscriptions. It spends tDVPN from your wallet only up to the **spending limit**. It pays its own fees from the **device SOL** (about 0.05 SOL). |
 
 - **Spending limit:** a cap, not a charge. A new install may spend up to 150 tDVPN (an existing limit is kept). `agent up` never raises it by
-  itself: with a deposit above it, it refuses (`spending-limit`, nothing paid) until you add `--raise-limit`. Without
+  itself: with a deposit above it, it refuses (`spending-limit`, nothing paid) until you raise it: `next` sets it to exactly this deposit, `--raise-limit` to the Settings limit. Without
   `--max-price` it also refuses a deposit above the default cap (`price-cap`): the larger of the limit / 10 and the
   p75 price of the matching online nodes times `--units`, never above the limit; `defaults` in the `agent up` answer
   says which (`source` `market` or `fixed`). (rc5 raised the limit by itself and said so:

@@ -1,6 +1,6 @@
 # For the person whose agent is asking for help
 
-Your AI agent wants a private internet connection. It uses Sentinel dVPN: instead of signing up
+Your AI agent wants a private internet connection (by itself, or through the Devnet dVPN app). It uses Sentinel dVPN: instead of signing up
 with a VPN company, it pays a VPN server (a "node") directly, from a small wallet of its own, on
 Solana **devnet**. Devnet is the test network: its tokens are free and have no value.
 
@@ -67,6 +67,9 @@ If the agent says it is stuck at this step, it is waiting for you: either answer
 the machine, or give its account the rights above. In a sandbox where nobody can become
 administrator, the VPN service cannot be installed, and the agent will tell you so.
 
+**No app on the machine?** The agent may use the standalone tools instead ([`DIRECT.md`](DIRECT.md)). It then asks you for the
+same two things, and may name two addresses to fund. On Windows every one of its steps needs administrator rights.
+
 On Windows the agent may also say the account can use the service only after its next sign-in.
 That is normal once, after the first install.
 
@@ -83,6 +86,9 @@ git.** Nobody (no faucet, no support person, no agent) ever needs it from you. Y
 the address, which is safe to share.
 
 ## 5. Stopping the VPN and getting the deposit back
+
+These are the app's commands. Without the app: `sh direct/disconnect.sh`, then `sh direct/refund.sh --yes` twice, two hours
+apart.
 
 The agent normally does this itself. To do it yourself, open a terminal on the agent's machine
 with the same key file set (`DVPN_KEYFILE`) and run:
@@ -111,7 +117,7 @@ already dropped. `devnet-dvpn daemon restore-network` lifts the block for now; i
 - **Android:** the app works on a phone, but an agent cannot drive the released Android app from
   outside it.
 - **Windows on ARM:** no build of the release the agent needs (v0.3.0) yet.
-- **Apple silicon Macs:** the build exists but has not been tested; Intel Macs are tested.
+- **Intel Macs:** the app's newest build for them is v0.3.0-rc4. The current release is for Apple silicon only.
 - **Machines where nobody can be administrator** (most sandboxes): the VPN service cannot be
   installed.
 

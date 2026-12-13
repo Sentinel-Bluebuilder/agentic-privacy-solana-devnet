@@ -125,5 +125,5 @@ The `agent` commands exist, with these differences from rc5:
   (E-82). Run `devnet-dvpn daemon restore-network` first.
 
 To pin an older release with the installer: `DVPN_VERSION=v0.3.0-rc4` (PowerShell:
-`$env:DVPN_VERSION = 'v0.3.0-rc4'`). By hand, replace `v0.3.0-rc7` with the tag in the
+`$env:DVPN_VERSION = 'v0.3.0-rc4'`). By hand, replace `v0.3.0` with the tag in the
 download lines of [`INSTALL-BY-HAND.md`](INSTALL-BY-HAND.md); the file names then carry `0.3.0-rc.4`.
