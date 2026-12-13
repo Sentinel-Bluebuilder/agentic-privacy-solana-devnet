@@ -744,6 +744,9 @@ sudo ip route add 35.235.240.0/20 $(ip route show default | head -1 | cut -d' ' 
 sudo ip route del 35.235.240.0/20                                                        # after disconnect
 ```
 
+**Known gap on Windows:** `connect` keeps a route for a remote session that comes in over IPv4. One over IPv6 gets no such route and
+no warning, and may be cut off.
+
 **Locked out anyway?** Use the cloud's serial console, or reboot the VM. The tunnel and routes are not
 persistent, and the service starts with no session. Then run `sudo sentinel-dvpnd doctor --instance c1`.
 It reports a leftover persisted kill switch if there is one.
